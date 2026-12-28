@@ -28,22 +28,24 @@ function record(title, x, ctx = {}) {
 }
 
 /* ---------- Session ---------- */
-function login(client, auth, password) {
+// Over HDLC a link is opened first. The TCP wrapper starts with the association.
+function login(client, auth, password, wrapper = false) {
   if (!eng) return;
   if (outside.link) { note('#loginStatus', () => t().extBusy, true); return; }
   if (session) logout();
-  eng.open(client, auth, password);
-  const link = record(() => t().link, eng.link());
-  if (link.code) { note('#loginStatus', () => t().noReply(client), true); return; }
+  eng.open(client, auth, password, wrapper);
+  const silent = x => !x.frames.some(f => f[0]);
+  if (!wrapper && silent(record(() => t().link, eng.link()))) { note('#loginStatus', () => t().noReply(client), true); return; }
   const a = record(() => t().associate, eng.associate());
+  if (silent(a)) { note('#loginStatus', () => t().noReply(client), true); return; }
   if (a.code) {
     const d = diagnostic(a);
-    note('#loginStatus', () => t().linkOnly + t().rejected(t().diag[d] || a.error), true);
-    eng.disconnect(); // leave the link closed, and keep the rejected AARE in view
+    note('#loginStatus', () => (wrapper ? '' : t().linkOnly) + t().rejected(t().diag[d] || a.error), true);
+    if (wrapper) eng.unlink(); else eng.disconnect(); // leave the link closed, and keep the rejected AARE in view
     return;
   }
   const known = model.associations.find(x => x.client === client);
-  session = { client, name:known ? known.name : '', objects:[], sel:null };
+  session = { client, wrapper, name:known ? known.name : '', objects:[], sel:null };
   const self = { class:15, obis:'0.0.40.0.0.255', name:t().classes[15], attrs:{}, methods:{}, values:{} };
   const list = record(() => `${t().read}: ${t().attrs[15][1]}`, eng.get(self, 2), self);
   if (list.code) { note('#loginStatus', () => t().refused + list.error, true); logout(true); return; }
@@ -71,7 +73,8 @@ function fromList(d) {
 function logout(quiet) {
   if (!session) return;
   record(() => t().release, eng.release());
-  record(() => t().disconnect, eng.disconnect());
+  if (session.wrapper) eng.unlink(); // the client would now close the TCP connection
+  else record(() => t().disconnect, eng.disconnect());
   session = null;
   if (!quiet) note('#loginStatus', () => t().loggedOut);
   drawClient(); render();
@@ -206,7 +209,7 @@ function drawClient() {
   box.parentElement.classList.toggle('off', !s);
   if (!s) { box.replaceChildren(el('p', { className:'empty', textContent:t().empty })); det.replaceChildren(); return; }
   $('#who').textContent = t().who(s.name, s.client);
-  $('#deal').textContent = t().deal(eng.info(0), eng.info(1), ['GET', 'SET', 'ACTION', t().block].filter((_, i) => eng.info(i + 2)).join(', '));
+  $('#deal').textContent = t().deal(s.wrapper ? 0 : eng.info(0), eng.info(1), ['GET', 'SET', 'ACTION', t().block].filter((_, i) => eng.info(i + 2)).join(', '));
   box.replaceChildren(...s.objects.map(o => objectButton(o, o === s.sel, `${t().classes[o.class]} (${o.class})`, () => { s.sel = o; o.answer = null; drawClient(); })));
   box.scrollTop = top;
   drawAttributes(s.sel, det);
@@ -326,7 +329,7 @@ function mark() {
 }
 
 /* ---------- Controls ---------- */
-$('#login').onsubmit = e => { e.preventDefault(); login(+$('#inClient').value, $('#inAuth').value, $('#inAuth').value === 'none' ? '' : $('#inPass').value); };
+$('#login').onsubmit = e => { e.preventDefault(); login(+$('#inClient').value, $('#inAuth').value, $('#inAuth').value === 'none' ? '' : $('#inPass').value, $('#inMode').value === 'wrapper'); };
 $('#inAuth').onchange = e => { $('#inPass').disabled = e.target.value === 'none'; };
 $('#doLogout').onclick = () => logout();
 function tab(name) {

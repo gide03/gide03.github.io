@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-only
  *
  * A DLMS/COSEM meter (server) and a client in one WebAssembly module, both
- * running the Gurux DLMS C stack. They only exchange HDLC bytes, and every
- * frame is reported to JavaScript.
+ * running the Gurux DLMS C stack. They only exchange HDLC or TCP wrapper
+ * frames, and every frame is reported to JavaScript.
  *
  * JavaScript owns the object model: it adds associations and objects, pushes
  * values as A-XDR bytes, and drives the client step by step: open the link,
@@ -26,7 +26,7 @@
 
 static dlmsServerSettings srv;
 static dlmsSettings cli;
-static unsigned char frameBuf[FRAME_SIZE + 32], pduBuf[PDU_SIZE + 64];
+static unsigned char frameBuf[PDU_SIZE + 64] /* a wrapper frame holds a whole PDU */, pduBuf[PDU_SIZE + 64];
 static gxByteBuffer result;
 static int ready;
 static gxAssociationLogicalName *assocs[MAX_ASSOCIATIONS];
@@ -368,7 +368,15 @@ EMSCRIPTEN_KEEPALIVE int meter_setTimeZone(const unsigned char *ln, int minutes)
 
 EMSCRIPTEN_KEEPALIVE int meter_start(void) { return svr_initialize(&srv); }
 
-/* One HDLC frame from a client outside this module. The reply, if any, goes to js_frame. */
+/* Start a new link, with HDLC frames or with the TCP wrapper. */
+EMSCRIPTEN_KEEPALIVE void meter_interface(int wrapper)
+{
+    srv.base.interfaceType = wrapper ? DLMS_INTERFACE_TYPE_WRAPPER : DLMS_INTERFACE_TYPE_HDLC;
+    bb_clear(&srv.receivedData);
+    svr_reset(&srv);
+}
+
+/* One frame from a client outside this module. The reply, if any, goes to js_frame. */
 EMSCRIPTEN_KEEPALIVE int meter_frame(unsigned char *data, int size)
 {
     gxByteBuffer rx;
@@ -476,14 +484,15 @@ static int step(int ret, message *m, parser parse)
 }
 
 /* Forget the previous session and take a client address and credentials. */
-EMSCRIPTEN_KEEPALIVE void client_open(int client, int authentication, const char *password)
+EMSCRIPTEN_KEEPALIVE void client_open(int client, int authentication, const char *password, int wrapper)
 {
     cl_clear(&cli);
     cl_init(&cli, 1, (uint16_t)client, SERVER_ADDRESS, (DLMS_AUTHENTICATION)authentication, password,
-            DLMS_INTERFACE_TYPE_HDLC);
+            wrapper ? DLMS_INTERFACE_TYPE_WRAPPER : DLMS_INTERFACE_TYPE_HDLC);
+    meter_interface(wrapper);
 }
 
-/* SNRM and UA: open the HDLC link. */
+/* SNRM and UA: open the HDLC link. The wrapper has no such step. */
 EMSCRIPTEN_KEEPALIVE int client_link(void)
 {
     message m;

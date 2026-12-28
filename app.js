@@ -49,7 +49,7 @@ async function startEngine() {
   return {
     push,
     load(m) {
-      M._meter_reset();
+      M._meter_reset(); this.wrapper = false;
       for (const a of m.associations) text(a.password || '', p => ok(M._meter_association(a.client, a.auth === 'low' ? 1 : 0, p)));
       for (const o of m.objects) at(o, ln => {
         ok(M._meter_add(o.class, ln, o.scaler || 0, UNITS[o.unit] ?? 255));
@@ -63,7 +63,9 @@ async function startEngine() {
       });
       ok(M._meter_start());
     },
-    open:(client, auth, password) => text(password, p => M._client_open(client, auth === 'low' ? 1 : 0, p)),
+    wrapper:false,
+    open(client, auth, password, wrapper) { this.wrapper = wrapper; text(password, p => M._client_open(client, auth === 'low' ? 1 : 0, p, wrapper ? 1 : 0)); },
+    interface(wrapper) { this.wrapper = wrapper; M._meter_interface(wrapper ? 1 : 0); },
     link:() => run(() => M._client_link()),
     associate:() => run(() => M._client_associate()),
     release:() => run(() => M._client_release()),

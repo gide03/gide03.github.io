@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
 'use strict';
-/* Splits a real HDLC frame into labelled groups of bytes.
+/* Splits a real HDLC or TCP wrapper frame into labelled groups of bytes.
  * A field is { k: colour group, b: bytes, d: () => [title, description], main? }. */
+const isWrapper = bytes => bytes[0] === 0; // an HDLC frame starts with 7E
 function dissect(bytes, ctx, continued) {
   const out = [], put = (k, b, d, main) => { if (b.length) out.push({ k, b, d, main }); };
   let p = 0;
   const take = n => bytes.slice(p, p += n);
   const address = () => { let n = 1; while (!(bytes[p + n - 1] & 1) && n < 4) n++; const b = take(n); return [b, b.reduce((a, x) => a * 128 + (x >> 1), 0)]; };
 
+  if (isWrapper(bytes)) {
+    const u16 = at => bytes[at] << 8 | bytes[at + 1], from = u16(2), to = u16(4), size = u16(6);
+    put('link', take(2), () => t().wVersion);
+    put('link', take(2), () => t().wFrom(from));
+    put('link', take(2), () => t().wTo(to));
+    put('link', take(2), () => t().wLength(size));
+    apdu(bytes.slice(p), put, ctx, false);
+    return { fields:out, seg:false };
+  }
   put('link', take(1), () => t().flag);
   const f = take(2), len = (f[0] & 7) << 8 | f[1], seg = !!(f[0] & 8);
   put('link', f, () => t().fmt(len, seg));

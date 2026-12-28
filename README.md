@@ -15,7 +15,7 @@ Open `index.html` to view it: no server or build is needed.
 | `tree.js` | Tree and text editor for array and structure values |
 | `setup.js` | Meter setup tab: associations, objects, open and save |
 | `model.js` | Meter file checks, A-XDR encoding, example meters. Format: [MODEL.md](MODEL.md) |
-| `frames.js` | Splits HDLC frames into labelled fields |
+| `frames.js` | Splits HDLC and TCP wrapper frames into labelled fields |
 | `engine/meter.c` | C code around Gurux: the server, its access rules and the client |
 | `engine.js` | Built from `engine/` with `engine/build.sh` |
 | `engine/gurux/` | Unmodified Gurux source, commit `4804e6cdc588859c34797547db82bfba0dd82b5c` |
@@ -25,7 +25,7 @@ Open `index.html` to view it: no server or build is needed.
 1. Serve this folder on localhost and open the page. A page opened as a file cannot use the bridge.
 2. Run `node bridge.js`. It has no dependencies and accepts connections from this computer only.
 3. On the page, open "Read this meter with GXDLMSDirector" and press "Connect to the bridge".
-4. In GXDLMSDirector, add a device: TCP/IP, host `127.0.0.1`, port 4059, HDLC, logical name referencing,
+4. In GXDLMSDirector, add a device: TCP/IP, host `127.0.0.1`, port 4059, HDLC or wrapper, logical name referencing,
    physical server address 1. Take the client address and password from Meter setup, for example client 48,
    low authentication, `87654321`.
 

@@ -105,7 +105,7 @@ label>span{display:block;font-size:.9rem;color:var(--mute);margin-bottom:.15rem}
 .bench input:disabled{opacity:.55}
 textarea{font:.92rem/1.5 var(--mono);height:10rem;display:block}
 .login{display:grid;gap:1rem}
-.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:.8rem;align-items:end}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:.8rem;align-items:end}
 .fields .btn{padding:.45rem 1.4rem}
 .session{display:flex;flex-wrap:wrap;gap:.6rem 1.5rem;justify-content:space-between;align-items:center;border-left:4px solid var(--llc);padding-left:1rem}
 .session p{color:var(--mute);font-size:.95rem}
