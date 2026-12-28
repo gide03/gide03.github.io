@@ -1,13 +1,13 @@
 # Portfolio
 
-Static site: profile, project catalog, skills and contact. It needs no build.
+Static site: profile, live demos, work projects, skills and contact. It needs no build.
 
 | File | Purpose |
 |---|---|
 | `index.html`, `style.css` | Page, with the English text |
-| `projects.js` | The project catalog. Copy a block to add a project |
+| `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a card |
 | `site.js` | Indonesian page text, language switch, draws the catalog |
-| `virtual-meter-*.webp` | Pictures of the virtual meter, for light and dark mode |
+| `virtual-*.webp` | Pictures for the demo cards, 5:3 |
 
 To change page text, edit the element in `index.html` and the matching `data-i` key in `PAGE_ID` (`site.js`).
 Add `?lang=id` to a link to open the Indonesian version.

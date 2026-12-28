@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gidion | Embedded Systems Engineer</title>
-<meta name="description" content="Embedded systems engineer working on smart meters: firmware, test automation and head-end communication. Includes a virtual DLMS/COSEM meter you can try.">
+<meta name="description" content="Embedded systems engineer: firmware for microcontrollers and embedded Linux, test automation, and the software around the device. With live demos you can try.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Gidion | Embedded Systems Engineer">
-<meta property="og:description" content="Smart meter firmware, test automation and head-end communication, with a virtual meter you can try.">
+<meta property="og:description" content="Firmware, test automation and the software around the device, with live demos you can try.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,8 @@
 <header class="top wrap">
   <a class="brand" href="#main">Gidion</a>
   <nav aria-label="Main">
-    <a href="#projects" data-i="navProjects">Projects</a>
+    <a href="#demos" data-i="navDemos">Demos</a>
+    <a href="#work" data-i="navWork">Work</a>
     <a href="#skills" data-i="navSkills">Skills</a>
     <a href="#contact" data-i="navContact">Contact</a>
   </nav>
@@ -29,28 +30,25 @@
 
 <main id="main">
 <section class="hero wrap">
-  <div class="intro">
-    <h1 data-i="h1">I build the firmware inside smart meters, and the tools that talk to them.</h1>
-    <p class="lead" data-i="lead">I'm Gidion, an embedded systems engineer. I work from the microcontroller up: meter firmware, automated integration tests, and the head-end software that controls and monitors meters in the field.</p>
+  <h1 data-i="h1">I build embedded systems, from firmware to application software.</h1>
+  <div>
+    <p class="lead" data-i="lead">I'm Gidion, an embedded systems engineer. I write firmware for microcontrollers and embedded Linux, and I build the test automation and the applications around it.</p>
     <p class="actions">
       <a class="btn" href="mailto:gidionsiwi@gmail.com" data-i="email">Email me</a>
       <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a>
     </p>
   </div>
-
-  <figure class="feature">
-    <a href="virtual-meter/" tabindex="-1" aria-hidden="true"><picture>
-      <source srcset="virtual-meter-dark.webp" media="(prefers-color-scheme:dark)">
-      <img src="virtual-meter-light.webp" width="1062" height="962" alt="">
-    </picture></a>
-    <figcaption><p data-i="demo">A smart meter that runs in your browser and answers real DLMS/COSEM requests.</p>
-    <a class="btn" href="virtual-meter/" data-i="openDemo">Open live demo</a></figcaption>
-  </figure>
 </section>
 
-<section id="projects" class="wrap">
-  <h2 data-i="projH">Projects</h2>
-  <p class="sub" data-i="projP">Smart metering and street lighting, from the device to the network. Client and internal details of work projects are left out.</p>
+<section id="demos" class="wrap">
+  <h2 data-i="demoH">Try it in your browser</h2>
+  <p class="sub" data-i="demoP">Real C code, compiled to WebAssembly. Nothing to install.</p>
+  <div id="cards" class="cards"></div>
+</section>
+
+<section id="work" class="wrap">
+  <h2 data-i="workH">Work projects</h2>
+  <p class="sub" data-i="workP">From the device to the system that manages it. Client and internal details are left out.</p>
   <div id="catalog"></div>
 </section>
 
@@ -73,7 +71,7 @@
         <tr><th scope="row" data-i="skOs">Operating systems</th><td>RTOS, Zephyr, Embedded Linux</td></tr>
         <tr><th scope="row" data-i="skFw">Languages, device side</th><td>C, C++, Rust</td></tr>
         <tr><th scope="row" data-i="skTl">Languages, tools and apps</th><td>Python, TypeScript, C#</td></tr>
-        <tr><th scope="row" data-i="skPr">Metering protocols</th><td>DLMS/COSEM, HDLC</td></tr>
+        <tr><th scope="row" data-i="skPr">Protocols</th><td>DLMS/COSEM, HDLC</td></tr>
       </tbody>
     </table>
   </div>

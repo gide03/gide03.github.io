@@ -1,29 +1,30 @@
 'use strict';
 
 // The project catalog, in display order. Copy a block to add a project.
+// A project with a demo is shown as a card with a picture (5:3), any other as a row.
 // Needed: title, stack, text (one string per paragraph).
-// Optional: role, flow (steps), image (file name), demo and code (links). Leave out what does not apply.
+// Optional: role, flow (steps), image and imageDark (file names), demo and code (links). Leave out what does not apply.
+// hidden:true keeps a project off the page.
 // Text is either one string, or { en, id } when the two languages differ.
 const PROJECTS = [
   {
     title:"Virtual meter",
     stack:"C, WebAssembly, JavaScript, DLMS/COSEM",
+    image:"virtual-meter-light.webp", imageDark:"virtual-meter-dark.webp",
     text:[
-      { en:"A smart meter that runs in the browser. The Gurux DLMS C server and client are compiled to WebAssembly, so the login, the access rights and the frames are real. Only the electrical load is simulated.",
-      id:"Smart meter yang berjalan di browser. Server dan client Gurux DLMS C di-compile ke WebAssembly, sehingga login, hak akses, dan frame-nya sungguhan. Hanya beban listriknya yang disimulasikan." },
-      { en:"You can edit its objects and access rights, save the meter as a file, and see every frame explained field by field, over HDLC or the TCP/IP wrapper.",
-      id:"Anda bisa mengubah objek dan hak aksesnya, menyimpan meter sebagai file, dan melihat setiap frame dijelaskan per bagian, lewat HDLC atau wrapper TCP/IP." }
+      { en:"A working electricity meter. Its DLMS/COSEM server and client are the Gurux C stack, so the login, the access rights and the frames are real. Edit its objects and follow every frame field by field.",
+      id:"Meter listrik yang berfungsi. Server dan client DLMS/COSEM-nya memakai stack C dari Gurux, sehingga login, hak akses, dan frame-nya sungguhan. Ubah objeknya dan ikuti setiap frame bagian demi bagian." }
     ],
     demo:"virtual-meter/"
   },
   {
+    hidden:true,
     title:{ en:"Smart street light network", id:"Jaringan lampu jalan pintar" },
     stack:"C, RF mesh, WebAssembly, JavaScript",
+    image:"virtual-pju.webp",
     text:[
-      { en:"24 street light nodes that form their own radio network. Each one senses the light, switches its lamp, measures its power and passes on its neighbours' messages.",
-      id:"24 node lampu jalan yang membentuk jaringan radionya sendiri. Setiap node membaca cahaya, mengatur lampunya, mengukur dayanya, dan meneruskan pesan tetangganya." },
-      { en:"Cut the power to any pole and the others find a new route. Break a lamp, a contactor or a light sensor, and the node finds the fault and reports it. The node firmware is C and independent of the hardware; the radio and the daylight are simulated.",
-      id:"Putuskan listrik satu tiang, dan yang lain mencari rute baru. Rusak lampu, kontaktor, atau sensor cahayanya, dan node menemukan lalu melaporkan kerusakannya. Firmware node-nya ditulis dalam C dan tidak bergantung pada hardware; radio dan cahayanya disimulasikan." }
+      { en:"24 street light nodes run the same firmware and form their own RF mesh. Cut a pole's power or break its lamp, and watch the network find a new route and report the fault. The radio is simulated.",
+      id:"24 node lampu jalan menjalankan firmware yang sama dan membentuk RF mesh sendiri. Putuskan listrik satu tiang atau rusak lampunya, lalu lihat jaringan mencari rute baru dan melaporkan kerusakannya. Radionya disimulasikan." }
     ],
     demo:"virtual-pju/"
   },
