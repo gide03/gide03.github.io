@@ -368,6 +368,52 @@ EMSCRIPTEN_KEEPALIVE int meter_setTimeZone(const unsigned char *ln, int minutes)
 
 EMSCRIPTEN_KEEPALIVE int meter_start(void) { return svr_initialize(&srv); }
 
+/* One HDLC frame from a client outside this module. The reply, if any, goes to js_frame. */
+EMSCRIPTEN_KEEPALIVE int meter_frame(unsigned char *data, int size)
+{
+    gxByteBuffer rx;
+    int ret;
+    bb_init(&rx);
+    js_frame(0, data, size);
+    ret = svr_handleRequest2(&srv, data, (uint16_t)size, &rx);
+    if (rx.size != 0)
+        js_frame(1, rx.data, rx.size);
+    bb_clear(&rx);
+    return ret;
+}
+
+/* The line was cut: close the link without a DISC. */
+EMSCRIPTEN_KEEPALIVE void meter_unlink(void) { svr_reset(&srv); }
+
+/* Put the current value of a writable attribute in the result, as A-XDR. */
+EMSCRIPTEN_KEEPALIVE int meter_get(int cls, const unsigned char *ln, int attribute)
+{
+    gxObject *o = find(cls, ln);
+    int ret;
+    bb_clear(&result);
+    if (o == NULL)
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    if (cls == DLMS_OBJECT_TYPE_CLOCK && attribute == 3)
+    {
+        if ((ret = bb_setUInt8(&result, DLMS_DATA_TYPE_INT16)) == 0)
+            ret = bb_setUInt16(&result, (uint16_t)((gxClock *)o)->timeZone);
+        return ret;
+    }
+    if (cls == DLMS_OBJECT_TYPE_REGISTER && attribute == 3)
+    {
+        const unsigned char v[6] = {DLMS_DATA_TYPE_STRUCTURE, 2, DLMS_DATA_TYPE_INT8,
+                                    (unsigned char)((gxRegister *)o)->scaler, DLMS_DATA_TYPE_ENUM,
+                                    ((gxRegister *)o)->unit};
+        return bb_set(&result, v, sizeof(v));
+    }
+    if (attribute == 2 && (cls == DLMS_OBJECT_TYPE_DATA || cls == DLMS_OBJECT_TYPE_REGISTER))
+    {
+        dlmsVARIANT *v = cls == DLMS_OBJECT_TYPE_DATA ? &((gxData *)o)->value : &((gxRegister *)o)->value;
+        return dlms_setData(&result, v->vt, v);
+    }
+    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+}
+
 /* ---------------------------------------------------------------- Client */
 
 /* Send messages to the meter and collect the whole reply. */

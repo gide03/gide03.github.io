@@ -26,6 +26,16 @@ function live(s) {
   return s === 'energy' ? sim.wh : s === 'power' ? sim.p : s === 'frequency' ? sim.f : s === 'powerFactor' ? sim.pf : s[0] === 'v' ? sim.v[n] : sim.i[n];
 }
 
+// Energy runs 60 times faster. A background tab ticks once a minute at worst.
+let ticked = Date.now();
+function tick() {
+  const s = Math.min(60, (Date.now() - ticked) / 1000);
+  if (s < .5) return;
+  ticked = Date.now();
+  sim.wh += sim.p * s * 60 / 3600;
+  sample(); render();
+}
+
 /* ---------- Gurux engine (engine.js, built from engine/meter.c) ---------- */
 async function startEngine() {
   let frames = [];
@@ -62,6 +72,9 @@ async function startEngine() {
     get:(o, a) => run(() => at(o, ln => M._client_get(o.class, ln, a))),
     set:(o, a, b) => run(() => at(o, ln => bytes(b, (p, n) => M._client_set(o.class, ln, a, p, n)))),
     action:(o, m) => run(() => at(o, ln => M._client_action(o.class, ln, m))),
+    frame:b => run(() => bytes(b, (p, n) => M._meter_frame(p, n))),
+    unlink:() => M._meter_unlink(),
+    value:(o, a) => { const x = run(() => at(o, ln => M._meter_get(o.class, ln, a))); return x.code ? null : x.data; },
     relay:o => at(o, ln => M._meter_relay(ln)) === 1
   };
 }
@@ -161,7 +174,7 @@ function setLang(l) {
   document.querySelectorAll('[data-i]').forEach(e => e.textContent = page[e.dataset.i]);
   document.querySelectorAll('[data-lang]').forEach(b => press(b, b.dataset.lang === l));
   try { localStorage.setItem('lang', l); } catch {}
-  drawRegs(); render(); drawClient(); drawFrames(); drawSetup();
+  drawRegs(); render(); drawClient(); drawFrames(); drawSetup(); drawOutside();
   for (const f of Object.values(notes)) f();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
@@ -173,7 +186,7 @@ if (new URLSearchParams(location.search).get('lang') === 'id') saved = 'id';
 setLang(saved === 'id' ? 'id' : 'en');
 startEngine().then(e => { eng = e; useModel(model); }).catch(e => { console.error(e); eng = null; note('#loginStatus', () => t().engineFail, true); });
 
-setInterval(() => { sim.wh += sim.p * 60 / 3600; sample(); render(); }, 1000);
+setInterval(tick, 1000);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let wait = 0;
 setInterval(() => { // 1 pulse per Wh, in real time

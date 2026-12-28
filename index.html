@@ -86,13 +86,24 @@
         <button type="button" class="btn ghost small" id="doLogout" data-i="logout">Log out</button>
       </div>
       <p id="loginStatus" class="status" role="status"></p>
+      <details id="external">
+        <summary data-i="extH">Read this meter with GXDLMSDirector</summary>
+        <p data-i="extP">Any DLMS client on your computer can read the meter while this page is open. A page cannot open a network port, so a small program passes the frames on.</p>
+        <ol>
+          <li><span data-i="ext1">Run this in the folder of this site (needs Node.js):</span> <code>node bridge.js</code></li>
+          <li><span data-i="ext2">Then:</span> <button type="button" class="btn small" id="extConnect">Connect to the bridge</button></li>
+          <li><span data-i="ext3">In the client, use TCP/IP with HDLC and logical name referencing:</span> <code>127.0.0.1:4059</code>. <span data-i="ext4">Server address 1, with a client address and password from Meter setup.</span></li>
+        </ol>
+        <p id="extStatus" class="status" role="status"></p>
+      </details>
       <div class="browser"><div class="objects" id="cObjects" role="group" aria-label="COSEM objects"></div><div class="detail" id="cDetail"></div></div>
       <div class="wire" id="wire">
         <h3 data-i="wireH">What went over the wire</h3>
         <div class="chips" id="log" role="group" aria-label="Log"></div>
+        <div class="chips" id="frameMode"></div>
         <div id="frames"></div>
         <div class="explain" id="explain" aria-live="polite"></div>
-        <ul class="legend">
+        <ul class="legend" id="legend">
           <li class="k-link" data-i="lgLink">HDLC link layer</li>
           <li class="k-llc" data-i="lgLlc">LLC header</li>
           <li class="k-apdu" data-i="lgApdu">COSEM service</li>
@@ -195,6 +206,7 @@
 <script src="frames.js"></script>
 <script src="tree.js"></script>
 <script src="client.js"></script>
+<script src="external.js"></script>
 <script src="setup.js"></script>
 <script src="app.js"></script>
 </body>

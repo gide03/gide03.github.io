@@ -63,11 +63,11 @@ function apdu(b, put, ctx, seg) {
   if (tag === 0xC5) { result(); return; }
   if (tag === 0xC7) { result(); put('data', take(1), () => t().none); return; }
   const cls = b[p] << 8 | b[p + 1];
-  put('apdu', take(2), () => t().cls(cls, t().classes[cls]));
+  put('apdu', take(2), () => t().cls(cls, t().classes[cls] || '?'));
   const ln = b.slice(p, p + 6).join('.');
   put('apdu', take(6), () => t().obis(ln, ctx.name));
   const a = b[p];
-  put('apdu', take(1), () => tag === 0xC3 ? t().meth(a) : t().attr(a, t().attrs[cls][a - 1]));
+  put('apdu', take(1), () => tag === 0xC3 ? t().meth(a) : t().attr(a, t().attrs[cls]?.[a - 1] || '?'));
   put('apdu', take(1), () => tag === 0xC3 ? t().par : t().sel);
   if (tag !== 0xC0) data(b.slice(p), put, {}, seg);
 }

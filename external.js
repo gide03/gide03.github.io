@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-2.0-only
+'use strict';
+/* Serves a DLMS client outside the page, through bridge.js on the same computer. */
+
+const BRIDGE = 'http://127.0.0.1:4060';
+const outside = { stream:null, link:false, rx:[], last:null, more:false, sending:Promise.resolve() };
+const status = (key, bad) => note('#extStatus', () => t()[key], bad);
+
+function drawOutside() {
+  $('#extConnect').textContent = outside.stream ? t().extStop : t().extStart;
+}
+function connectOutside() {
+  if (location.protocol === 'file:') { status('extFile', true); return; }
+  const s = outside.stream = new EventSource(BRIDGE + '/meter');
+  status('extTrying');
+  s.addEventListener('ready', () => status('extReady'));
+  s.addEventListener('client', () => { restartLink(); status('extOpen'); });
+  s.addEventListener('gone', () => { restartLink(); if (!session) note('#loginStatus', null); status('extReady'); });
+  s.addEventListener('replaced', () => { disconnectOutside(); status('extReplaced', true); });
+  s.addEventListener('bytes', e => receive(e.data.match(/../g).map(x => parseInt(x, 16))));
+  s.onerror = () => { if (outside.link) restartLink(); status('extNoBridge', true); }; // the browser keeps trying
+  drawOutside();
+}
+function disconnectOutside() {
+  outside.stream?.close();
+  outside.stream = null;
+  if (outside.link) restartLink();
+  note('#extStatus', null);
+  drawOutside();
+}
+// The cable was plugged in or out: forget a half received frame and the open link.
+function restartLink() {
+  if (session) return; // the link belongs to this page
+  outside.rx = []; outside.link = outside.more = false; outside.last = null;
+  if (eng) eng.unlink();
+}
+
+// Cuts the byte stream into HDLC frames. Anything between frames is dropped.
+function receive(bytes) {
+  const b = outside.rx;
+  b.push(...bytes);
+  while (b.length) {
+    if (b[0] !== 0x7E || b.length > 1 && b[1] >> 4 !== 0xA) { b.shift(); continue; }
+    if (b.length < 3) return;
+    const size = ((b[1] & 7) << 8 | b[2]) + 2;
+    if (b.length < size) return;
+    if (size < 9 || b[size - 1] !== 0x7E) { b.shift(); continue; }
+    serve(b.splice(0, size));
+  }
+}
+function serve(frame) {
+  if (!eng) return;
+  tick(); // timers are slow in a background tab, so bring the readings up to date
+  let p = 3;
+  for (let i = 0; i < 2; i++) { while (!(frame[p] & 1) && p < frame.length) p++; p++; } // both addresses
+  const control = frame[p];
+  if (control === 0x93) {
+    if (session) { logout(true); note('#loginStatus', () => t().extTook, true); }
+    outside.link = true;
+  } else if (session) return; // the link belongs to this page
+  const x = eng.frame(frame), reply = x.frames.find(f => f[0]);
+  if (control === 0x53) outside.link = false;
+  if (reply) {
+    const body = hex(reply[1]).replaceAll(' ', '');
+    outside.sending = outside.sending.then(() => fetch(BRIDGE + '/reply', { method:'POST', body })).catch(() => {});
+  }
+  // Receiver ready, a next block and a next segment belong to the request before them.
+  const apdu = control & 1 ? [] : frame.slice(p + 6, -3);
+  const continued = (control & 15) === 1 || outside.more || apdu[0] === 0xC0 && apdu[1] === 2 || apdu[0] === 0xC1 && apdu[1] > 1;
+  outside.more = !!(frame[1] & 8);
+  if (continued && outside.last && log[0] === outside.last) {
+    const { last } = outside;
+    last.frames.push(...x.frames);
+    log.shift();
+    record(last.title, last, last.ctx);
+  } else {
+    const { title, ctx } = describe(control, apdu);
+    outside.last = Object.assign(x, { ctx, code:0 });
+    record(title, x, ctx);
+  }
+  // A SET or ACTION may have changed something that the meter file and the display show.
+  if (reply && /E6 E7 00 C[57]/.test(hex(reply[1]))) { pull(); render(); drawSetup(); }
+}
+function describe(control, b) {
+  const simple = control === 0x93 ? 'link' : control === 0x53 ? 'disconnect' : { 0x60:'associate', 0x62:'release' }[b[0]];
+  if (simple) return { title:() => `${t().ext}: ${t()[simple]}`, ctx:{} };
+  const verb = { 0xC0:'read', 0xC1:'write', 0xC3:'x' }[b[0]];
+  if (!verb || b[1] !== 1) return { title:() => t().ext, ctx:{} };
+  const cls = b[3] << 8 | b[4], obis = b.slice(5, 11).join('.'), n = b[11];
+  const o = model.objects.find(o => o.class === cls && o.obis === obis);
+  const part = () => (b[0] === 0xC3 ? t().methods[cls]?.[n] : t().attrs[cls]?.[n - 1]) || n;
+  return { title:() => `${t().ext}: ${t()[verb]} ${o ? o.name : t().classes[cls] || obis}, ${part()}`, ctx:{ name:o && o.name } };
+}
+// Copies what the meter holds now to the model, so that the display and Save file follow it.
+function pull() {
+  for (const o of model.objects) {
+    try {
+      if (o.class === 70) o.closed = eng.relay(o);
+      for (const a of WRITABLE[o.class]) if (canWrite(o, a)) {
+        const d = o.class === 8 && a === 2 ? null : eng.value(o, a);
+        if (d) keep(o, a, plain(decode(d)));
+      }
+    } catch (e) { console.warn(o.name, e); } // a type that the meter file cannot hold stays in the meter only
+  }
+  sample();
+}
+
+$('#extConnect').onclick = () => outside.stream ? disconnectOutside() : connectOutside();

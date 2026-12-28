@@ -30,6 +30,7 @@ function record(title, x, ctx = {}) {
 /* ---------- Session ---------- */
 function login(client, auth, password) {
   if (!eng) return;
+  if (outside.link) { note('#loginStatus', () => t().extBusy, true); return; }
   if (session) logout();
   eng.open(client, auth, password);
   const link = record(() => t().link, eng.link());
@@ -78,6 +79,7 @@ function logout(quiet) {
 function meterRestarted(first) {
   if (session) note('#loginStatus', () => t().restarted);
   session = null;
+  outside.link = outside.more = false; outside.last = null;
   if (!model.associations.some(a => a === preset)) choose(model.associations.find(a => preset && a.client === preset.client) || model.associations.at(first ? -1 : 0));
   log = []; cur = null;
   drawClient(); drawFrames();
@@ -273,6 +275,28 @@ function drawAttributes(o, box) {
 
 /* ---------- Frame inspector ---------- */
 const FEW = 4;
+let asText = false; // plain TX and RX lines instead of the translator
+const traceLine = p => `${p.dir ? 'RX' : 'TX'}: ${hex(p.fields.flatMap(f => f.b))}`;
+// navigator.clipboard exists only on https and localhost, so there is a fallback.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* try the old way */ }
+  const box = el('textarea', { value:text, readOnly:true, className:'offscreen' }), focus = document.activeElement;
+  document.body.append(box);
+  box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* reported by the button */ }
+  box.remove();
+  focus?.focus({ preventScroll:true });
+  return ok;
+}
+function copyButton(label, text) {
+  const b = el('button', { type:'button', className:'chip', textContent:label, async onclick() {
+    b.textContent = await copyText(text) ? t().copied : t().copyFail;
+    setTimeout(() => b.textContent = label, 1500);
+  } });
+  b.setAttribute('aria-live', 'polite');
+  return b;
+}
 function openLog(x) {
   cur = x; expanded = false; picked = null;
   const parts = x.parts.slice(0, FEW);
@@ -283,6 +307,11 @@ function drawFrames() {
   $('#wire').hidden = !cur;
   if (!cur) return;
   $('#log').replaceChildren(...log.map(x => press(el('button', { type:'button', className:'chip', textContent:x.title() + (x.code ? ` (${t().failed})` : ''), onclick:() => openLog(x) }), x === cur)));
+  const mode = (label, on) => press(el('button', { type:'button', className:'chip', textContent:label, onclick() { asText = on; drawFrames(); } }), asText === on);
+  const trace = cur.parts.map(traceLine).join('\n');
+  $('#frameMode').replaceChildren(el('div', { className:'switch' }, mode(t().translator, false), mode(t().textMode, true)), ...(asText ? [copyButton(t().copy, trace)] : []));
+  $('#explain').hidden = $('#legend').hidden = asText;
+  if (asText) { $('#frames').replaceChildren(el('pre', { className:'trace', textContent:trace })); return; }
   const parts = expanded ? cur.parts : cur.parts.slice(0, FEW), hidden = cur.parts.length > parts.length;
   $('#frames').replaceChildren(...parts.flatMap((p, i) => [
     el('h4', { textContent:p.dir ? t().toClient : t().toMeter }),
