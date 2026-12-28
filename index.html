@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gidion | Embedded Systems Engineer</title>
+<meta name="description" content="Embedded systems engineer working on smart meters: firmware, test automation and head-end communication. Try the live meter and read its DLMS/COSEM frames.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gidion | Embedded Systems Engineer">
+<meta property="og:description" content="Smart meter firmware, test automation and head-end communication, with a working meter you can try.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i="skip">Skip to content</a>
+<header class="top wrap">
+  <a class="brand" href="#main">Gidion</a>
+  <nav aria-label="Main">
+    <a href="#model" data-i="navModel">Meter</a>
+    <a href="#wire" data-i="navWire">Protocol</a>
+    <a href="#projects" data-i="navProjects">Projects</a>
+    <a href="#skills" data-i="navSkills">Skills</a>
+    <a href="#contact" data-i="navContact">Contact</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
+    <button type="button" data-lang="id" aria-pressed="false" aria-label="Bahasa Indonesia">ID</button>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero wrap">
+  <div class="intro">
+    <h1 data-i="h1">I build the firmware inside smart meters, and the tools that talk to them.</h1>
+    <p class="lead" data-i="lead">I'm Gidion, an embedded systems engineer. I work from the microcontroller up: meter firmware, automated integration tests, and the head-end software that controls and monitors meters in the field.</p>
+    <p class="actions">
+      <a class="btn" href="mailto:gidionsiwi@gmail.com" data-i="email">Email me</a>
+      <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a>
+    </p>
+    <p class="hint" data-i="hint">This meter works. Move the loads, pick a reading, or open the relay.</p>
+  </div>
+
+  <div class="rig">
+    <div class="meter">
+      <div class="lcd">
+        <div class="lcd-top"><span id="lcdObis">1.0.1.8.0.255</span><span id="lcdRelay"></span></div>
+        <div class="lcd-main"><div id="digits" aria-hidden="true"></div><span id="lcdUnit">kWh</span></div>
+        <span class="sr" id="lcdText"></span>
+      </div>
+      <div class="panel">
+        <div class="regs" id="regs" role="group" aria-label="Readings"></div>
+        <div class="side">
+          <svg id="phasor" viewBox="-60 -60 120 120" role="img" aria-label="Phasor diagram"></svg>
+          <span class="led"><i id="led"></i><span>1000 imp/kWh</span></span>
+        </div>
+      </div>
+      <button type="button" id="relay" class="relay"></button>
+    </div>
+    <div class="loads" id="loads"></div>
+    <label class="pf"><span data-i="pf">Power factor</span><input type="range" id="pf" min="50" max="100" value="92"><output id="pfOut">0.92</output></label>
+    <p class="note" data-i="simNote">The loads are simulated and energy runs 60 times faster. The DLMS server is real: Gurux C code compiled to WebAssembly.</p>
+  </div>
+</section>
+
+<section id="model" class="wrap">
+  <h2 data-i="modH">The whole meter is one file</h2>
+  <p class="sub" data-i="modP">Every object the meter exposes, with its data structure, comes from a JSON file. Save it, change it, open it again, and the server is rebuilt from it. Files stay on your computer.</p>
+  <div class="bus">
+    <div class="busbar"><strong id="modelName"></strong>
+      <div class="tools"><button type="button" class="btn small" id="openFile" data-i="openFile">Open file</button>
+      <button type="button" class="btn small ghost" id="saveFile" data-i="saveFile">Save file</button></div>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    </div>
+    <p id="fileStatus" role="status"></p>
+    <div class="browser"><div class="objects" id="objects" role="group" aria-label="COSEM objects"></div><div class="detail" id="detail"></div></div>
+    <div class="examples"><span data-i="examples">Examples:</span>
+      <button type="button" class="chip" data-example="three" data-i="exThree">Three-phase</button>
+      <button type="button" class="chip" data-example="single" data-i="exSingle">Single-phase</button></div>
+    <details id="source"><summary data-i="editText">Edit the file as text</summary>
+      <textarea id="sourceText" spellcheck="false" aria-label="JSON"></textarea>
+      <button type="button" class="btn small" id="applyText" data-i="apply">Apply</button></details>
+  </div>
+</section>
+
+<section id="wire" class="wrap">
+  <h2 data-i="wireH">What just went over the wire</h2>
+  <p class="sub" data-i="wireP">These are the actual bytes exchanged by a Gurux client and the Gurux server, starting with the login. Select any group of bytes to see what it means.</p>
+  <div class="bus">
+    <div class="busbar"><strong id="svc"></strong><button type="button" class="btn small" id="again" data-i="again">Read again</button></div>
+    <div class="chips" id="log" role="group" aria-label="Log"></div>
+    <div id="frames"></div>
+    <div class="explain" id="explain" aria-live="polite"></div>
+    <ul class="legend">
+      <li class="k-link" data-i="lgLink">HDLC link layer</li>
+      <li class="k-llc" data-i="lgLlc">LLC header</li>
+      <li class="k-apdu" data-i="lgApdu">COSEM service</li>
+      <li class="k-data" data-i="lgData">Value or result</li>
+    </ul>
+  </div>
+  <p class="note" data-i="wireNote">This demo logs in with a password and does not encrypt, so the content stays readable. Meters in the field normally use authenticated, encrypted associations.</p>
+</section>
+
+<section id="projects" class="wrap">
+  <h2 data-i="projH">Three projects, one system</h2>
+  <p class="sub" data-i="projP">The meter, the tests that check it, and the software that operates it. Client and internal details are left out.</p>
+
+  <article>
+    <div><h3 data-i="p1h">Three-phase meter firmware</h3><p class="stack">C, RTOS, DLMS/COSEM</p></div>
+    <div>
+      <p data-i="p1a">Firmware for a utility-grade three-phase electricity meter. It measures voltage, current and energy, keeps billing data and event records, drives the display and relay, and answers remote requests.</p>
+      <p data-i="p1b">The hard part is doing it all at once on a small microcontroller: measurement cannot wait for communication, and stored energy has to survive a power cut.</p>
+      <ol class="flow"><li data-i="p1f1">Voltage and current</li><li data-i="p1f2">Metrology</li><li data-i="p1f3">Meter application</li><li>DLMS/COSEM</li></ol>
+    </div>
+  </article>
+  <article>
+    <div><h3 data-i="p2h">QA automation for integration tests</h3><p class="stack">C#, TypeScript, DLMS/COSEM</p></div>
+    <div>
+      <p data-i="p2a">A platform that tests a meter's communication from the outside, as a real client would. Testers assemble steps such as connect, associate, read, write and execute, without writing protocol code.</p>
+      <p data-i="p2b">Each run reports pass or fail per step with the decoded values, so a failure points to the exact exchange that went wrong.</p>
+      <ol class="flow"><li data-i="p2f1">Test script</li><li data-i="p2f2">Protocol client</li><li data-i="p2f3">Device under test</li><li data-i="p2f4">Step-by-step result</li></ol>
+    </div>
+  </article>
+  <article>
+    <div><h3 data-i="p3h">Mini head-end system</h3><p class="stack" data-i="p3s">Downlink control, monitoring</p></div>
+    <div>
+      <p data-i="p3a">A compact version of the system a utility uses to operate its meters. It sends commands down to the meter and shows the state that comes back.</p>
+      <p data-i="p3b">A command is only finished when the meter confirms it. You can try the same exchange above: open the relay and read the frames.</p>
+      <ol class="flow"><li data-i="p3f1">Operator command</li><li data-i="p3f2">Head-end</li><li data-i="p3f3">Meter</li><li data-i="p3f4">Confirmed state</li></ol>
+    </div>
+  </article>
+</section>
+
+<section id="skills" class="wrap">
+  <h2 data-i="skH">What I work with</h2>
+  <div class="tables">
+    <table>
+      <caption data-i="skHw">Processors</caption>
+      <tbody>
+        <tr><th scope="row">STM32MP1</th><td>Cortex-A7 + Cortex-M4</td></tr>
+        <tr><th scope="row">STM32L5</th><td>Cortex-M33, TrustZone</td></tr>
+        <tr><th scope="row">Nuvoton NUC975</th><td>ARM926EJ-S</td></tr>
+        <tr><th scope="row">ESP32</th><td>Wi-Fi, Bluetooth</td></tr>
+        <tr><th scope="row">RP2350</th><td>Cortex-M33 / RISC-V</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <caption data-i="skSw">Software</caption>
+      <tbody>
+        <tr><th scope="row" data-i="skOs">Operating systems</th><td>RTOS, Zephyr, Embedded Linux</td></tr>
+        <tr><th scope="row" data-i="skFw">Languages, device side</th><td>C, C++, Rust</td></tr>
+        <tr><th scope="row" data-i="skTl">Languages, tools and apps</th><td>Python, TypeScript, C#</td></tr>
+        <tr><th scope="row" data-i="skPr">Metering protocols</th><td>DLMS/COSEM, HDLC</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="contact" class="wrap contact">
+  <h2 data-i="ctH">Hiring for embedded work?</h2>
+  <p class="sub" data-i="ctP">I'm looking for my next role. Tell me about the device you're building.</p>
+  <p class="actions"><a class="btn" href="mailto:gidionsiwi@gmail.com">gidionsiwi@gmail.com</a>
+  <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a></p>
+</section>
+</main>
+<footer class="wrap"><p class="note"><span data-i="foot">Meter engine: Gurux DLMS C, used under GPLv2.</span> <a href="engine/meter.c" data-i="footSrc">Source</a> · <a href="LICENSE" data-i="footLic">License</a></p></footer>
+<script src="engine.js"></script>
+<script src="i18n.js"></script>
+<script src="model.js"></script>
+<script src="frames.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

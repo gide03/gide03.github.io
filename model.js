@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-2.0-only
+'use strict';
+/* The meter file: COSEM objects and their data structure, as JSON.
+ * Format described in MODEL.md. */
+
+const TYPES = { array:1, structure:2, boolean:3, int32:5, uint32:6, 'octet-string':9, string:10, int8:15, int16:16, uint8:17, uint16:18, int64:20, uint64:21, enum:22, float32:23, float64:24 };
+const TYPE_NAMES = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [v, k]));
+const INTS = { int8:[1,true], int16:[2,true], int32:[4,true], int64:[8,true], uint8:[1], uint16:[2], uint32:[4], uint64:[8], enum:[1] };
+const UNITS = { s:7, '°C':9, 'm³':13, W:27, VA:28, var:29, Wh:30, VAh:31, varh:32, A:33, V:35, Hz:44, '%':56, '':255 };
+const SOURCES = ['energy','power','voltageL1','voltageL2','voltageL3','currentL1','currentL2','currentL3','frequency','powerFactor'];
+const MAX_VALUE_BYTES = 900;
+
+/* ---- A-XDR: the binary encoding of COSEM data ---- */
+function lengthBytes(n) { return n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 255]; }
+function encode(d, depth = 0) {
+  if (!d || typeof d !== 'object' || !Object.hasOwn(TYPES, d.type)) throw Error(`unknown data type "${d && d.type}"`);
+  if (depth > 8) throw Error('the data is nested too deeply');
+  const tag = TYPES[d.type], v = d.value;
+  if (INTS[d.type]) {
+    const [size, signed] = INTS[d.type], bits = BigInt(size * 8);
+    let n;
+    if (typeof v === 'number' && Number.isSafeInteger(v) || typeof v === 'string' && /^-?\d+$/.test(v)) n = BigInt(v);
+    else throw Error(`${d.type} needs a whole number, not ${JSON.stringify(v)}`);
+    const min = signed ? -(1n << bits - 1n) : 0n, max = signed ? (1n << bits - 1n) - 1n : (1n << bits) - 1n;
+    if (n < min || n > max) throw Error(`${v} does not fit in ${d.type}`);
+    n = BigInt.asUintN(Number(bits), n);
+    return [tag, ...Array.from({ length:size }, (_, i) => Number(n >> BigInt(8 * (size - 1 - i)) & 255n))];
+  }
+  switch (d.type) {
+    case 'boolean':
+      if (typeof v !== 'boolean') throw Error('boolean needs true or false');
+      return [tag, v ? 1 : 0];
+    case 'float32': case 'float64': {
+      if (typeof v !== 'number') throw Error(`${d.type} needs a number`);
+      const size = d.type === 'float32' ? 4 : 8, dv = new DataView(new ArrayBuffer(size));
+      size === 4 ? dv.setFloat32(0, v) : dv.setFloat64(0, v);
+      return [tag, ...new Uint8Array(dv.buffer)];
+    }
+    case 'string':
+      if (typeof v !== 'string' || /[^\x20-\x7e]/.test(v)) throw Error('string needs plain ASCII text');
+      if (v.length > MAX_VALUE_BYTES) throw Error('the string is too long');
+      return [tag, ...lengthBytes(v.length), ...[...v].map(c => c.charCodeAt(0))];
+    case 'octet-string': {
+      const h = typeof v === 'string' ? v.replace(/\s/g, '') : '!';
+      if (!/^([0-9a-f]{2})*$/i.test(h)) throw Error('octet-string needs hex bytes, such as "0A FF"');
+      if (h.length / 2 > MAX_VALUE_BYTES) throw Error('the octet-string is too long');
+      return [tag, ...lengthBytes(h.length / 2), ...(h.match(/../g) || []).map(x => parseInt(x, 16))];
+    }
+    default:
+      if (!Array.isArray(v) || v.length > 255) throw Error(`${d.type} needs a list of up to 255 elements`);
+      return [tag, ...lengthBytes(v.length), ...v.flatMap(x => encode(x, depth + 1))];
+  }
+}
+// Decodes one value at pos. Returns { type, value, start, end, head } where head is the end of tag and length.
+function decode(b, pos = 0) {
+  const start = pos, need = n => { if (pos + n > b.length) throw RangeError('incomplete data'); };
+  need(1);
+  const type = TYPE_NAMES[b[pos++]];
+  if (!type) throw RangeError('unsupported data type');
+  const take = n => { need(n); const r = b.slice(pos, pos + n); pos += n; return r; };
+  const len = () => { let n = take(1)[0]; if (n & 128) n = take(n & 127).reduce((a, x) => a * 256 + x, 0); return n; };
+  let value, head = pos;
+  if (INTS[type]) {
+    const [size, signed] = INTS[type];
+    let n = take(size).reduce((a, x) => a << 8n | BigInt(x), 0n);
+    if (signed) n = BigInt.asIntN(size * 8, n);
+    value = Number.isSafeInteger(Number(n)) ? Number(n) : String(n);
+  } else if (type === 'boolean') value = take(1)[0] !== 0;
+  else if (type === 'float32') value = new DataView(Uint8Array.from(take(4)).buffer).getFloat32(0);
+  else if (type === 'float64') value = new DataView(Uint8Array.from(take(8)).buffer).getFloat64(0);
+  else {
+    const n = len(); head = pos;
+    if (type === 'string') value = String.fromCharCode(...take(n));
+    else if (type === 'octet-string') value = hex(take(n));
+    else { value = []; for (let i = 0; i < n; i++) { const e = decode(b, pos); value.push(e); pos = e.end; } }
+  }
+  return { type, value, start, end:pos, head };
+}
+const hex = b => b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+// Drops decoder positions, leaving what belongs in a file.
+const plain = d => ({ type:d.type, value:Array.isArray(d.value) ? d.value.map(plain) : d.value });
+
+/* ---- File checks ---- */
+function parseObis(s) {
+  const p = typeof s === 'string' && /^\d{1,3}(\.\d{1,3}){5}$/.test(s) ? s.split('.').map(Number) : null;
+  if (!p || p.some(x => x > 255) || p.every(x => x === 0)) throw Error(`"${s}" is not an OBIS code`);
+  return p;
+}
+// Returns a clean copy with only known fields, or throws with a readable reason.
+function checkModel(x) {
+  if (!x || x.format !== 'cosem-meter' || x.version !== 1) throw Error('it is not a "cosem-meter" version 1 file.');
+  const text = (v, what, max) => {
+    if (typeof v !== 'string' || !v.trim() || v.length > max) throw Error(`${what} must be text of 1 to ${max} characters.`);
+    return v;
+  };
+  const a = x.association || {}, out = { format:'cosem-meter', version:1, name:text(x.name, 'name', 60) };
+  if (!Number.isInteger(a.client) || a.client < 1 || a.client > 127) throw Error('association.client must be 1 to 127.');
+  if (typeof a.password !== 'string' || !/^[\x21-\x7e]{1,32}$/.test(a.password)) throw Error('association.password must be 1 to 32 ASCII characters.');
+  out.association = { client:a.client, password:a.password };
+  if (x.simulation !== undefined) {
+    const { loads, powerFactor } = x.simulation || {};
+    if (!Array.isArray(loads) || loads.length !== 3 || loads.some(v => typeof v !== 'number' || !(v >= 0 && v <= 60))) throw Error('simulation.loads must be three numbers from 0 to 60.');
+    if (typeof powerFactor !== 'number' || !(powerFactor >= .5 && powerFactor <= 1)) throw Error('simulation.powerFactor must be 0.5 to 1.');
+    out.simulation = { loads:[...loads], powerFactor };
+  }
+  if (!Array.isArray(x.objects) || !x.objects.length || x.objects.length > 200) throw Error('objects must list 1 to 200 objects.');
+  const seen = new Set();
+  out.objects = x.objects.map((o, i) => {
+    const at = `Object ${i + 1}: `;
+    try {
+      if (!o || ![1, 3, 8, 70].includes(o.class)) throw Error('class must be 1, 3, 8 or 70');
+      parseObis(o.obis);
+      if (seen.has(o.class + '/' + o.obis)) throw Error(`${o.obis} is listed twice`);
+      seen.add(o.class + '/' + o.obis);
+      const r = { class:o.class, obis:o.obis, name:text(o.name, 'name', 60) };
+      if (o.class === 70) {
+        if (typeof o.closed !== 'boolean') throw Error('closed must be true or false');
+        r.closed = o.closed;
+      }
+      if (o.class === 1 || o.class === 3) {
+        if (encode(o.data).length > MAX_VALUE_BYTES) throw Error(`the value is larger than ${MAX_VALUE_BYTES} bytes`);
+        r.data = plain(o.data);
+        if (o.access !== undefined && o.access !== 'r' && o.access !== 'rw') throw Error('access must be "r" or "rw"');
+        r.access = o.access || 'r';
+      }
+      if (o.class === 3) {
+        if (!INTS[r.data.type]) throw Error('a register needs a whole-number type');
+        if (!Number.isInteger(o.scaler) || Math.abs(o.scaler) > 9) throw Error('scaler must be -9 to 9');
+        if (!Object.hasOwn(UNITS, o.unit)) throw Error(`unit must be one of: ${Object.keys(UNITS).filter(Boolean).join(', ')}, or empty`);
+        r.scaler = o.scaler; r.unit = o.unit;
+        if (o.source !== undefined) {
+          if (!SOURCES.includes(o.source)) throw Error(`source must be one of: ${SOURCES.join(', ')}`);
+          if (r.access === 'rw') throw Error('an object with a source cannot be writable');
+          r.source = o.source;
+        }
+        if (o.show !== undefined) r.show = o.show === true;
+      }
+      return r;
+    } catch (e) { throw Error(at + e.message + '.'); }
+  });
+  return out;
+}
+
+/* ---- Examples ---- */
+const u = (type, value) => ({ type, value });
+const reg = (obis, name, type, scaler, unit, source, show) => ({ class:3, obis, name, data:u(type, 0), access:'r', scaler, unit, source, ...(show && { show }) });
+const EXAMPLES = {
+  three: {
+    format:'cosem-meter', version:1, name:'Three-phase demo meter',
+    association:{ client:32, password:'12345678' },
+    simulation:{ loads:[18, 11, 24], powerFactor:.92 },
+    objects:[
+      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true), data:u('uint32', 1284650) },
+      reg('1.0.1.7.0.255', 'Power', 'uint32', 0, 'W', 'power', true),
+      reg('1.0.32.7.0.255', 'Voltage L1', 'uint16', -1, 'V', 'voltageL1', true),
+      reg('1.0.31.7.0.255', 'Current L1', 'uint16', -2, 'A', 'currentL1', true),
+      reg('1.0.14.7.0.255', 'Frequency', 'uint16', -2, 'Hz', 'frequency', true),
+      reg('1.0.13.7.0.255', 'Power factor', 'uint16', -3, '', 'powerFactor', true),
+      reg('1.0.52.7.0.255', 'Voltage L2', 'uint16', -1, 'V', 'voltageL2'),
+      reg('1.0.72.7.0.255', 'Voltage L3', 'uint16', -1, 'V', 'voltageL3'),
+      reg('1.0.51.7.0.255', 'Current L2', 'uint16', -2, 'A', 'currentL2'),
+      reg('1.0.71.7.0.255', 'Current L3', 'uint16', -2, 'A', 'currentL3'),
+      { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true },
+      { class:8, obis:'0.0.1.0.0.255', name:'Clock' },
+      { class:1, obis:'0.0.42.0.0.255', name:'Logical device name', data:u('string', 'DEMO000000000001'), access:'r' },
+      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000001'), access:'rw' },
+      { class:1, obis:'0.0.96.1.10.255', name:'Installation record', access:'rw', data:u('structure', [
+        u('string', 'Demo site'), u('uint16', 100), u('boolean', true),
+        u('array', [u('structure', [u('uint8', 1), u('string', 'Meter installed')]), u('structure', [u('uint8', 2), u('string', 'Seal applied')])])
+      ]) }
+    ]
+  },
+  single: {
+    format:'cosem-meter', version:1, name:'Single-phase demo meter',
+    association:{ client:32, password:'12345678' },
+    simulation:{ loads:[9, 0, 0], powerFactor:.98 },
+    objects:[
+      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true), data:u('uint32', 42310) },
+      reg('1.0.1.7.0.255', 'Power', 'uint16', 0, 'W', 'power', true),
+      reg('1.0.12.7.0.255', 'Voltage', 'uint16', -1, 'V', 'voltageL1', true),
+      reg('1.0.11.7.0.255', 'Current', 'uint16', -2, 'A', 'currentL1', true),
+      { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true },
+      { class:8, obis:'0.0.1.0.0.255', name:'Clock' },
+      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000002'), access:'rw' }
+    ]
+  }
+};
