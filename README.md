@@ -8,7 +8,9 @@ Open `index.html` to view it: no server or build is needed.
 |---|---|
 | `index.html`, `style.css` | Page, with the English text |
 | `i18n.js` | Indonesian text and all dynamic text |
-| `app.js` | Load simulation, meter display, object browser, open and save |
+| `app.js` | Load simulation, meter display, link to the engine |
+| `client.js` | Client tab: login, object list, read, write, execute, frame log |
+| `setup.js` | Meter setup tab: associations, objects, open and save |
 | `model.js` | Meter file checks, A-XDR encoding, example meters. Format: [MODEL.md](MODEL.md) |
 | `frames.js` | Splits HDLC frames into labelled fields |
 | `engine/meter.c` | C code around Gurux: the server, its access rules and the client |

@@ -17,8 +17,7 @@
 <header class="top wrap">
   <a class="brand" href="#main">Gidion</a>
   <nav aria-label="Main">
-    <a href="#model" data-i="navModel">Meter</a>
-    <a href="#wire" data-i="navWire">Protocol</a>
+    <a href="#lab" data-i="navLab">Meter lab</a>
     <a href="#projects" data-i="navProjects">Projects</a>
     <a href="#skills" data-i="navSkills">Skills</a>
     <a href="#contact" data-i="navContact">Contact</a>
@@ -38,7 +37,7 @@
       <a class="btn" href="mailto:gidionsiwi@gmail.com" data-i="email">Email me</a>
       <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a>
     </p>
-    <p class="hint" data-i="hint">This meter works. Move the loads, pick a reading, or open the relay.</p>
+    <p class="hint" data-i="hint">This meter works. Move the loads and pick a reading. The relay only obeys a client that has logged in.</p>
   </div>
 
   <div class="rig">
@@ -63,42 +62,68 @@
   </div>
 </section>
 
-<section id="model" class="wrap">
-  <h2 data-i="modH">The whole meter is one file</h2>
-  <p class="sub" data-i="modP">Every object the meter exposes, with its data structure, comes from a JSON file. Save it, change it, open it again, and the server is rebuilt from it. Files stay on your computer.</p>
-  <div class="bus">
-    <div class="busbar"><strong id="modelName"></strong>
-      <div class="tools"><button type="button" class="btn small" id="openFile" data-i="openFile">Open file</button>
-      <button type="button" class="btn small ghost" id="saveFile" data-i="saveFile">Save file</button></div>
-      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+<section id="lab" class="wrap">
+  <h2 data-i="labH">Log in to the meter</h2>
+  <p class="sub" data-i="labP">The client speaks real DLMS/COSEM to the meter above. Open an association, and the meter answers with the objects that login may use. Everything runs in your browser.</p>
+  <div class="bench">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabClient" aria-controls="paneClient" aria-selected="true" data-i="tabClient">Client</button>
+      <button type="button" role="tab" id="tabSetup" aria-controls="paneSetup" aria-selected="false" tabindex="-1" data-i="tabSetup">Meter setup</button>
     </div>
-    <p id="fileStatus" role="status"></p>
-    <div class="browser"><div class="objects" id="objects" role="group" aria-label="COSEM objects"></div><div class="detail" id="detail"></div></div>
-    <div class="examples"><span data-i="examples">Examples:</span>
-      <button type="button" class="chip" data-example="three" data-i="exThree">Three-phase</button>
-      <button type="button" class="chip" data-example="single" data-i="exSingle">Single-phase</button></div>
-    <details id="source"><summary data-i="editText">Edit the file as text</summary>
-      <textarea id="sourceText" spellcheck="false" aria-label="JSON"></textarea>
-      <button type="button" class="btn small" id="applyText" data-i="apply">Apply</button></details>
-  </div>
-</section>
 
-<section id="wire" class="wrap">
-  <h2 data-i="wireH">What just went over the wire</h2>
-  <p class="sub" data-i="wireP">These are the actual bytes exchanged by a Gurux client and the Gurux server, starting with the login. Select any group of bytes to see what it means.</p>
-  <div class="bus">
-    <div class="busbar"><strong id="svc"></strong><button type="button" class="btn small" id="again" data-i="again">Read again</button></div>
-    <div class="chips" id="log" role="group" aria-label="Log"></div>
-    <div id="frames"></div>
-    <div class="explain" id="explain" aria-live="polite"></div>
-    <ul class="legend">
-      <li class="k-link" data-i="lgLink">HDLC link layer</li>
-      <li class="k-llc" data-i="lgLlc">LLC header</li>
-      <li class="k-apdu" data-i="lgApdu">COSEM service</li>
-      <li class="k-data" data-i="lgData">Value or result</li>
-    </ul>
+    <div id="paneClient" role="tabpanel" aria-labelledby="tabClient">
+      <form id="login" class="login">
+        <div class="chips" id="presets" role="group" aria-label="Associations"></div>
+        <div class="fields">
+          <label><span data-i="fClient">Client address</span><input id="inClient" type="number" min="1" max="127" required></label>
+          <label><span data-i="fAuth">Authentication</span><select id="inAuth"><option value="none" data-i="authNone">None</option><option value="low" data-i="authLow">Password (LLS)</option></select></label>
+          <label><span data-i="fPass">Password</span><input id="inPass" type="text" maxlength="32" autocomplete="off" spellcheck="false"></label>
+          <button class="btn" id="doLogin" data-i="login">Log in</button>
+        </div>
+      </form>
+      <div id="session" class="session" hidden>
+        <div><strong id="who"></strong><p id="deal"></p></div>
+        <button type="button" class="btn ghost small" id="doLogout" data-i="logout">Log out</button>
+      </div>
+      <p id="loginStatus" class="status" role="status"></p>
+      <div class="browser"><div class="objects" id="cObjects" role="group" aria-label="COSEM objects"></div><div class="detail" id="cDetail"></div></div>
+      <div class="wire" id="wire">
+        <h3 data-i="wireH">What went over the wire</h3>
+        <div class="chips" id="log" role="group" aria-label="Log"></div>
+        <div id="frames"></div>
+        <div class="explain" id="explain" aria-live="polite"></div>
+        <ul class="legend">
+          <li class="k-link" data-i="lgLink">HDLC link layer</li>
+          <li class="k-llc" data-i="lgLlc">LLC header</li>
+          <li class="k-apdu" data-i="lgApdu">COSEM service</li>
+          <li class="k-data" data-i="lgData">Value or result</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="paneSetup" role="tabpanel" aria-labelledby="tabSetup" hidden>
+      <div class="busbar"><strong id="modelName"></strong>
+        <div class="chips"><button type="button" class="btn small" id="openFile" data-i="openFile">Open file</button>
+        <button type="button" class="btn small ghost" id="saveFile" data-i="saveFile">Save file</button></div>
+        <input type="file" id="fileInput" accept=".json,application/json" hidden>
+      </div>
+      <p class="meta" data-i="setupP">This is the meter's side: its objects, their data and who may use them. Every change restarts the meter, so the client has to log in again. Files stay on your computer.</p>
+      <p id="fileStatus" class="status" role="status"></p>
+      <h3 data-i="assocH">Associations</h3>
+      <div id="assocs"></div>
+      <h3 data-i="objH">Objects</h3>
+      <div class="browser"><div><div class="objects" id="sObjects" role="group" aria-label="COSEM objects"></div>
+        <button type="button" class="add" id="addObject" data-i="addObject">Add object</button></div>
+        <form class="detail" id="sDetail"></form></div>
+      <div class="chips examples"><span data-i="examples">Examples:</span>
+        <button type="button" class="chip" data-example="three" data-i="exThree">Three-phase</button>
+        <button type="button" class="chip" data-example="single" data-i="exSingle">Single-phase</button></div>
+      <details id="source"><summary data-i="editText">Edit the file as text</summary>
+        <textarea id="sourceText" spellcheck="false" aria-label="JSON"></textarea>
+        <button type="button" class="btn small" id="applyText" data-i="apply">Apply</button></details>
+    </div>
   </div>
-  <p class="note" data-i="wireNote">This demo logs in with a password and does not encrypt, so the content stays readable. Meters in the field normally use authenticated, encrypted associations.</p>
+  <p class="note" data-i="wireNote">This demo does not encrypt, so the content stays readable. Meters in the field normally use authenticated, encrypted associations.</p>
 </section>
 
 <section id="projects" class="wrap">
@@ -125,7 +150,7 @@
     <div><h3 data-i="p3h">Mini head-end system</h3><p class="stack" data-i="p3s">Downlink control, monitoring</p></div>
     <div>
       <p data-i="p3a">A compact version of the system a utility uses to operate its meters. It sends commands down to the meter and shows the state that comes back.</p>
-      <p data-i="p3b">A command is only finished when the meter confirms it. You can try the same exchange above: open the relay and read the frames.</p>
+      <p data-i="p3b">A command is only finished when the meter confirms it. You can try the same exchange in the meter lab: log in as Operator, open the relay and read the frames.</p>
       <ol class="flow"><li data-i="p3f1">Operator command</li><li data-i="p3f2">Head-end</li><li data-i="p3f3">Meter</li><li data-i="p3f4">Confirmed state</li></ol>
     </div>
   </article>
@@ -168,6 +193,8 @@
 <script src="i18n.js"></script>
 <script src="model.js"></script>
 <script src="frames.js"></script>
+<script src="client.js"></script>
+<script src="setup.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

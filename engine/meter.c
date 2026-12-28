@@ -4,8 +4,9 @@
  * running the Gurux DLMS C stack. They only exchange HDLC bytes, and every
  * frame is reported to JavaScript.
  *
- * JavaScript owns the object model: it adds objects, pushes values as A-XDR
- * bytes, and asks the client to read, write or execute.
+ * JavaScript owns the object model: it adds associations and objects, pushes
+ * values as A-XDR bytes, and drives the client step by step: open the link,
+ * associate, then read, write or execute.
  */
 #include <emscripten.h>
 #include <stdlib.h>
@@ -19,16 +20,20 @@
 #define FRAME_SIZE 128
 #define PDU_SIZE 1024
 #define MAX_OBJECTS 200
+#define MAX_ASSOCIATIONS 8
 #define SERVER_ADDRESS 1
+
+enum { CAN_READ = 1, CAN_WRITE = 2, CAN_EXECUTE = 4 };
 
 static dlmsServerSettings srv;
 static dlmsSettings cli;
 static unsigned char frameBuf[FRAME_SIZE + 32], pduBuf[PDU_SIZE + 64];
 static gxByteBuffer result;
 static int ready;
-static gxAssociationLogicalName *assoc;
+static gxAssociationLogicalName *assocs[MAX_ASSOCIATIONS];
+static int assocCount;
 
-typedef struct { gxObject *obj; int writable; } entry;
+typedef struct { gxObject *obj; unsigned char access[MAX_ASSOCIATIONS]; } entry;
 static entry entries[MAX_OBJECTS];
 static int entryCount;
 
@@ -44,6 +49,24 @@ static gxObject *find(int cls, const unsigned char *ln)
     return NULL;
 }
 
+/* Index of the association for a client address, or -1. */
+static int assocOf(uint32_t client)
+{
+    for (int i = 0; i != assocCount; ++i)
+        if ((uint32_t)assocs[i]->clientSAP == client)
+            return i;
+    return -1;
+}
+
+static int rights(dlmsSettings *s, gxObject *obj)
+{
+    int a = assocOf(s->clientAddress);
+    for (int i = 0; a != -1 && i != entryCount; ++i)
+        if (entries[i].obj == obj)
+            return entries[i].access[a];
+    return 0;
+}
+
 /* ---------------------------------------------------------------- Server */
 
 void time_now(gxtime *value, unsigned char meterTime)
@@ -55,48 +78,63 @@ void time_now(gxtime *value, unsigned char meterTime)
 /* Milliseconds since start, used for the inactivity timeout. */
 uint32_t time_elapsed(void) { return (uint32_t)emscripten_get_now(); }
 
+/* A frame for an unknown client address gets no answer, as on a real meter. */
 unsigned char svr_isTarget(dlmsSettings *s, uint32_t server, uint32_t client)
 {
-    if (server != SERVER_ADDRESS || assoc == NULL || client != (uint32_t)assoc->clientSAP)
+    int a = assocOf(client);
+    if (server != SERVER_ADDRESS || a == -1)
         return 0;
-    s->proposedConformance = assoc->xDLMSContextInfo.conformance;
+    s->proposedConformance = assocs[a]->xDLMSContextInfo.conformance;
     return 1;
 }
 
 DLMS_SOURCE_DIAGNOSTIC svr_validateAuthentication(
     dlmsServerSettings *s, DLMS_AUTHENTICATION auth, gxByteBuffer *password)
 {
-    (void)s;
-    if (auth == DLMS_AUTHENTICATION_LOW && password->size == assoc->secret.size &&
-        memcmp(password->data, assoc->secret.data, password->size) == 0)
-        return DLMS_SOURCE_DIAGNOSTIC_NONE;
-    return DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_FAILURE;
+    int a = assocOf(s->base.clientAddress);
+    if (a == -1)
+        return DLMS_SOURCE_DIAGNOSTIC_NO_REASON_GIVEN;
+    if (auth != assocs[a]->authenticationMechanismName.mechanismId)
+        return auth == DLMS_AUTHENTICATION_NONE ? DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_REQUIRED
+                                                : DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_MECHANISM_NAME_NOT_RECOGNISED;
+    if (auth == DLMS_AUTHENTICATION_LOW &&
+        (password->size != assocs[a]->secret.size ||
+         memcmp(password->data, assocs[a]->secret.data, password->size) != 0))
+        return DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_FAILURE;
+    return DLMS_SOURCE_DIAGNOSTIC_NONE;
 }
 
 DLMS_ATTRIBUTE_ACCESS svr_getAttributeAccess(dlmsSettings *s, gxObject *obj, unsigned char index)
 {
-    (void)s;
-    for (int i = 0; i != entryCount; ++i)
-        if (entries[i].obj == obj && index == 2 && entries[i].writable)
-            return DLMS_ACCESS_MODE_READ_WRITE;
-    return DLMS_ACCESS_MODE_READ;
+    int r;
+    if (obj->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)
+    {
+        int a = assocOf(s->clientAddress);
+        /* A client sees its own association only, and never the password. */
+        return a != -1 && obj == (gxObject *)assocs[a] && index != 7 ? DLMS_ACCESS_MODE_READ : DLMS_ACCESS_MODE_NONE;
+    }
+    r = rights(s, obj);
+    if (index == 2 && (r & CAN_WRITE))
+        return r & CAN_READ ? DLMS_ACCESS_MODE_READ_WRITE : DLMS_ACCESS_MODE_WRITE;
+    return r & CAN_READ ? DLMS_ACCESS_MODE_READ : DLMS_ACCESS_MODE_NONE;
 }
 
 DLMS_METHOD_ACCESS_MODE svr_getMethodAccess(dlmsSettings *s, gxObject *obj, unsigned char index)
 {
-    (void)s;
     (void)index;
-    return obj->objectType == DLMS_OBJECT_TYPE_DISCONNECT_CONTROL ? DLMS_METHOD_ACCESS_MODE_ACCESS
-                                                                  : DLMS_METHOD_ACCESS_MODE_NONE;
+    return obj->objectType == DLMS_OBJECT_TYPE_DISCONNECT_CONTROL && (rights(s, obj) & CAN_EXECUTE)
+               ? DLMS_METHOD_ACCESS_MODE_ACCESS
+               : DLMS_METHOD_ACCESS_MODE_NONE;
 }
 
+/* 0.0.40.0.0.255 means "the association I am using". */
 int svr_findObject(dlmsSettings *s, DLMS_OBJECT_TYPE type, int sn, unsigned char *ln, gxValueEventArg *e)
 {
-    (void)s;
+    static const unsigned char current[6] = {0, 0, 40, 0, 0, 255};
+    int a = assocOf(s->clientAddress);
     (void)sn;
-    (void)ln;
-    if (type == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)
-        e->target = (gxObject *)assoc;
+    if (type == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME && a != -1 && memcmp(ln, current, 6) == 0)
+        e->target = (gxObject *)assocs[a];
     return 0;
 }
 
@@ -142,42 +180,59 @@ int svr_disconnected(dlmsServerSettings *s) { (void)s; return 0; }
 
 /* ---------------------------------------------------------- Object model */
 
-/* Drop every object and start an empty meter with one password association. */
-EMSCRIPTEN_KEEPALIVE int meter_reset(int client, const char *password)
+static void clientReset(void)
 {
-    static const unsigned char ln[6] = {0, 0, 40, 0, 1, 255};
-    int ret;
+    if (ready)
+        cl_clear(&cli);
+    cl_init(&cli, 1, 1, SERVER_ADDRESS, DLMS_AUTHENTICATION_NONE, NULL, DLMS_INTERFACE_TYPE_HDLC);
+}
+
+/* Drop every object and start an empty meter. */
+EMSCRIPTEN_KEEPALIVE void meter_reset(void)
+{
     if (ready)
     {
-        if (assoc != NULL)
-            oa_empty(&assoc->objectList);
+        for (int i = 0; i != assocCount; ++i)
+            oa_empty(&assocs[i]->objectList);
         oa_clear(&srv.base.objects, 1);
         svr_clear(&srv);
-        cl_clear(&cli);
         bb_clear(&result);
     }
-    entryCount = 0;
-    assoc = NULL;
+    clientReset();
+    entryCount = assocCount = 0;
     bb_init(&result);
     svr_init(&srv, 1, DLMS_INTERFACE_TYPE_HDLC, FRAME_SIZE, PDU_SIZE, frameBuf, sizeof(frameBuf), pduBuf,
              sizeof(pduBuf));
-    cl_init(&cli, 1, (uint16_t)client, SERVER_ADDRESS, DLMS_AUTHENTICATION_LOW, password, DLMS_INTERFACE_TYPE_HDLC);
     ready = 1;
-    if ((ret = cosem_createObject(DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME, (gxObject **)&assoc)) != 0)
-        return ret;
-    memcpy(assoc->base.logicalName, ln, 6);
-    assoc->authenticationMechanismName.mechanismId = DLMS_AUTHENTICATION_LOW;
-    assoc->clientSAP = (signed char)client;
-    assoc->xDLMSContextInfo.maxSendPduSize = assoc->xDLMSContextInfo.maxReceivePduSize = PDU_SIZE;
-    assoc->xDLMSContextInfo.conformance =
-        DLMS_CONFORMANCE_GET | DLMS_CONFORMANCE_SET | DLMS_CONFORMANCE_ACTION |
-        DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_GET_OR_READ;
-    if ((ret = bb_addString(&assoc->secret, password)) != 0)
-        return ret;
-    return oa_push(&srv.base.objects, (gxObject *)assoc);
 }
 
-EMSCRIPTEN_KEEPALIVE int meter_add(int cls, const unsigned char *ln, int scaler, int unit, int writable)
+/* Add an association as object 0.0.40.0.n.255. authentication: 0 none, 1 password. */
+EMSCRIPTEN_KEEPALIVE int meter_association(int client, int authentication, const char *password)
+{
+    const unsigned char ln[6] = {0, 0, 40, 0, (unsigned char)(assocCount + 1), 255};
+    gxAssociationLogicalName *a;
+    int ret;
+    if (assocCount == MAX_ASSOCIATIONS || client < 1 || client > 127 || assocOf((uint32_t)client) != -1 ||
+        (authentication != DLMS_AUTHENTICATION_NONE && authentication != DLMS_AUTHENTICATION_LOW))
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    if ((ret = cosem_createObject(DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME, (gxObject **)&a)) != 0)
+        return ret;
+    memcpy(a->base.logicalName, ln, 6);
+    a->authenticationMechanismName.mechanismId = (DLMS_AUTHENTICATION)authentication;
+    a->clientSAP = (signed char)client;
+    a->serverSAP = SERVER_ADDRESS;
+    a->xDLMSContextInfo.dlmsVersionNumber = 6;
+    a->xDLMSContextInfo.maxSendPduSize = a->xDLMSContextInfo.maxReceivePduSize = PDU_SIZE;
+    a->xDLMSContextInfo.conformance = DLMS_CONFORMANCE_GET | DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_GET_OR_READ;
+    if (authentication != DLMS_AUTHENTICATION_NONE)
+        a->xDLMSContextInfo.conformance |= DLMS_CONFORMANCE_SET | DLMS_CONFORMANCE_ACTION;
+    assocs[assocCount++] = a;
+    if ((ret = oa_push(&srv.base.objects, (gxObject *)a)) != 0 || (ret = oa_push(&a->objectList, (gxObject *)a)) != 0)
+        return ret;
+    return bb_addString(&a->secret, password);
+}
+
+EMSCRIPTEN_KEEPALIVE int meter_add(int cls, const unsigned char *ln, int scaler, int unit)
 {
     gxObject *o;
     int ret;
@@ -196,9 +251,22 @@ EMSCRIPTEN_KEEPALIVE int meter_add(int cls, const unsigned char *ln, int scaler,
         ((gxRegister *)o)->scaler = (signed char)scaler;
         ((gxRegister *)o)->unit = (unsigned char)unit;
     }
-    entries[entryCount].obj = o;
-    entries[entryCount++].writable = writable;
+    memset(&entries[entryCount], 0, sizeof(entry));
+    entries[entryCount++].obj = o;
     return oa_push(&srv.base.objects, o);
+}
+
+/* Give one association rights on an object. Without rights it is not listed. */
+EMSCRIPTEN_KEEPALIVE int meter_access(int cls, const unsigned char *ln, int client, int bits)
+{
+    int a = assocOf((uint32_t)client);
+    gxObject *o = find(cls, ln);
+    if (a == -1 || o == NULL)
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    for (int i = 0; i != entryCount; ++i)
+        if (entries[i].obj == o)
+            entries[i].access[a] = (unsigned char)bits;
+    return bits == 0 ? 0 : oa_push(&assocs[a]->objectList, o);
 }
 
 /* Set the value of a Data or Register from A-XDR bytes. */
@@ -272,8 +340,7 @@ static int transfer(message *out, gxReplyData *reply)
             reply->complete = 0;
             bb_clear(&rx);
             js_frame(0, tx->data, tx->size);
-            if ((ret = svr_handleRequest2(&srv, tx->data, tx->size, &rx)) != 0)
-                break;
+            ret = svr_handleRequest2(&srv, tx->data, tx->size, &rx);
             if (rx.size == 0)
             {
                 ret = DLMS_ERROR_CODE_RECEIVE_FAILED;
@@ -317,14 +384,56 @@ static int step(int ret, message *m, parser parse)
     return ret;
 }
 
-EMSCRIPTEN_KEEPALIVE int client_connect(void)
+/* Forget the previous session and take a client address and credentials. */
+EMSCRIPTEN_KEEPALIVE void client_open(int client, int authentication, const char *password)
+{
+    cl_clear(&cli);
+    cl_init(&cli, 1, (uint16_t)client, SERVER_ADDRESS, (DLMS_AUTHENTICATION)authentication, password,
+            DLMS_INTERFACE_TYPE_HDLC);
+}
+
+/* SNRM and UA: open the HDLC link. */
+EMSCRIPTEN_KEEPALIVE int client_link(void)
 {
     message m;
-    int ret;
     mes_init(&m);
-    if ((ret = step(cl_snrmRequest(&cli, &m), &m, cl_parseUAResponse)) != 0)
-        return ret;
+    return step(cl_snrmRequest(&cli, &m), &m, cl_parseUAResponse);
+}
+
+/* AARQ and AARE: open the association. */
+EMSCRIPTEN_KEEPALIVE int client_associate(void)
+{
+    message m;
+    mes_init(&m);
     return step(cl_aarqRequest(&cli, &m), &m, cl_parseAAREResponse);
+}
+
+/* RLRQ and RLRE: close the association. */
+EMSCRIPTEN_KEEPALIVE int client_release(void)
+{
+    message m;
+    mes_init(&m);
+    return step(cl_releaseRequest(&cli, &m), &m, NULL);
+}
+
+/* DISC and UA: close the HDLC link. */
+EMSCRIPTEN_KEEPALIVE int client_disconnect(void)
+{
+    message m;
+    mes_init(&m);
+    return step(cl_disconnectRequest(&cli, &m), &m, NULL);
+}
+
+/* What was negotiated: 0 frame size, 1 PDU size, 2 GET, 3 SET, 4 ACTION, 5 block transfer. */
+EMSCRIPTEN_KEEPALIVE int client_info(int what)
+{
+    static const int bits[] = {DLMS_CONFORMANCE_GET, DLMS_CONFORMANCE_SET, DLMS_CONFORMANCE_ACTION,
+                               DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_GET_OR_READ};
+    if (what == 0)
+        return cli.maxInfoTX;
+    if (what == 1)
+        return cli.maxPduSize;
+    return what < 6 && (cli.negotiatedConformance & bits[what - 2]) != 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int client_get(int cls, const unsigned char *ln, int attribute)

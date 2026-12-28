@@ -3,7 +3,7 @@
 /* The meter file: COSEM objects and their data structure, as JSON.
  * Format described in MODEL.md. */
 
-const TYPES = { array:1, structure:2, boolean:3, int32:5, uint32:6, 'octet-string':9, string:10, int8:15, int16:16, uint8:17, uint16:18, int64:20, uint64:21, enum:22, float32:23, float64:24 };
+const TYPES = { null:0, 'bit-string':4, array:1, structure:2, boolean:3, int32:5, uint32:6, 'octet-string':9, string:10, int8:15, int16:16, uint8:17, uint16:18, int64:20, uint64:21, enum:22, float32:23, float64:24 };
 const TYPE_NAMES = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [v, k]));
 const INTS = { int8:[1,true], int16:[2,true], int32:[4,true], int64:[8,true], uint8:[1], uint16:[2], uint32:[4], uint64:[8], enum:[1] };
 const UNITS = { s:7, '°C':9, 'm³':13, W:27, VA:28, var:29, Wh:30, VAh:31, varh:32, A:33, V:35, Hz:44, '%':56, '':255 };
@@ -46,6 +46,7 @@ function encode(d, depth = 0) {
       if (h.length / 2 > MAX_VALUE_BYTES) throw Error('the octet-string is too long');
       return [tag, ...lengthBytes(h.length / 2), ...(h.match(/../g) || []).map(x => parseInt(x, 16))];
     }
+    case 'null': case 'bit-string': throw Error(`${d.type} is not supported in a meter file`);
     default:
       if (!Array.isArray(v) || v.length > 255) throw Error(`${d.type} needs a list of up to 255 elements`);
       return [tag, ...lengthBytes(v.length), ...v.flatMap(x => encode(x, depth + 1))];
@@ -65,13 +66,15 @@ function decode(b, pos = 0) {
     let n = take(size).reduce((a, x) => a << 8n | BigInt(x), 0n);
     if (signed) n = BigInt.asIntN(size * 8, n);
     value = Number.isSafeInteger(Number(n)) ? Number(n) : String(n);
-  } else if (type === 'boolean') value = take(1)[0] !== 0;
+  } else if (type === 'null') value = null;
+  else if (type === 'boolean') value = take(1)[0] !== 0;
   else if (type === 'float32') value = new DataView(Uint8Array.from(take(4)).buffer).getFloat32(0);
   else if (type === 'float64') value = new DataView(Uint8Array.from(take(8)).buffer).getFloat64(0);
   else {
     const n = len(); head = pos;
     if (type === 'string') value = String.fromCharCode(...take(n));
     else if (type === 'octet-string') value = hex(take(n));
+    else if (type === 'bit-string') value = take(Math.ceil(n / 8)).map(x => x.toString(2).padStart(8, '0')).join('').slice(0, n);
     else { value = []; for (let i = 0; i < n; i++) { const e = decode(b, pos); value.push(e); pos = e.end; } }
   }
   return { type, value, start, end:pos, head };
@@ -86,17 +89,36 @@ function parseObis(s) {
   if (!p || p.some(x => x > 255) || p.every(x => x === 0)) throw Error(`"${s}" is not an OBIS code`);
   return p;
 }
+// Version 1 files had one association and one access value per object.
+function upgrade(x) {
+  const c = x.association && x.association.client;
+  return { ...x, version:2, associations:[{ name:'Client', client:c, auth:'low', password:x.association && x.association.password }],
+    objects:Array.isArray(x.objects) ? x.objects.map(o => o && { ...o, access:{ [c]:o.class === 70 ? 'rx' : o.access || 'r' } }) : x.objects };
+}
 // Returns a clean copy with only known fields, or throws with a readable reason.
 function checkModel(x) {
-  if (!x || x.format !== 'cosem-meter' || x.version !== 1) throw Error('it is not a "cosem-meter" version 1 file.');
+  if (x && x.format === 'cosem-meter' && x.version === 1) x = upgrade(x);
+  if (!x || x.format !== 'cosem-meter' || x.version !== 2) throw Error('it is not a "cosem-meter" file.');
   const text = (v, what, max) => {
-    if (typeof v !== 'string' || !v.trim() || v.length > max) throw Error(`${what} must be text of 1 to ${max} characters.`);
+    if (typeof v !== 'string' || !v.trim() || v.length > max) throw Error(`${what} must be text of 1 to ${max} characters`);
     return v;
   };
-  const a = x.association || {}, out = { format:'cosem-meter', version:1, name:text(x.name, 'name', 60) };
-  if (!Number.isInteger(a.client) || a.client < 1 || a.client > 127) throw Error('association.client must be 1 to 127.');
-  if (typeof a.password !== 'string' || !/^[\x21-\x7e]{1,32}$/.test(a.password)) throw Error('association.password must be 1 to 32 ASCII characters.');
-  out.association = { client:a.client, password:a.password };
+  const out = { format:'cosem-meter', version:2, name:text(x.name, 'name', 60) };
+  if (!Array.isArray(x.associations) || !x.associations.length || x.associations.length > 8) throw Error('associations must list 1 to 8 associations.');
+  const clients = new Set();
+  out.associations = x.associations.map((a, i) => {
+    try {
+      if (!a || !Number.isInteger(a.client) || a.client < 1 || a.client > 127) throw Error('client must be 1 to 127');
+      if (clients.has(a.client)) throw Error(`client ${a.client} is used twice`);
+      clients.add(a.client);
+      const r = { name:text(a.name, 'name', 40), client:a.client, auth:a.auth };
+      if (a.auth === 'low') {
+        if (typeof a.password !== 'string' || !/^[\x21-\x7e]{1,32}$/.test(a.password)) throw Error('password must be 1 to 32 ASCII characters without spaces');
+        r.password = a.password;
+      } else if (a.auth !== 'none') throw Error('auth must be "none" or "low"');
+      return r;
+    } catch (e) { throw Error(`Association ${i + 1}: ${e.message}.`); }
+  });
   if (x.simulation !== undefined) {
     const { loads, powerFactor } = x.simulation || {};
     if (!Array.isArray(loads) || loads.length !== 3 || loads.some(v => typeof v !== 'number' || !(v >= 0 && v <= 60))) throw Error('simulation.loads must be three numbers from 0 to 60.');
@@ -106,13 +128,12 @@ function checkModel(x) {
   if (!Array.isArray(x.objects) || !x.objects.length || x.objects.length > 200) throw Error('objects must list 1 to 200 objects.');
   const seen = new Set();
   out.objects = x.objects.map((o, i) => {
-    const at = `Object ${i + 1}: `;
     try {
       if (!o || ![1, 3, 8, 70].includes(o.class)) throw Error('class must be 1, 3, 8 or 70');
-      parseObis(o.obis);
-      if (seen.has(o.class + '/' + o.obis)) throw Error(`${o.obis} is listed twice`);
-      seen.add(o.class + '/' + o.obis);
-      const r = { class:o.class, obis:o.obis, name:text(o.name, 'name', 60) };
+      const ln = parseObis(o.obis).join('.');
+      if (seen.has(o.class + '/' + ln)) throw Error(`${ln} is listed twice`);
+      seen.add(o.class + '/' + ln);
+      const r = { class:o.class, obis:ln, name:text(o.name, 'name', 60) };
       if (o.class === 70) {
         if (typeof o.closed !== 'boolean') throw Error('closed must be true or false');
         r.closed = o.closed;
@@ -120,8 +141,6 @@ function checkModel(x) {
       if (o.class === 1 || o.class === 3) {
         if (encode(o.data).length > MAX_VALUE_BYTES) throw Error(`the value is larger than ${MAX_VALUE_BYTES} bytes`);
         r.data = plain(o.data);
-        if (o.access !== undefined && o.access !== 'r' && o.access !== 'rw') throw Error('access must be "r" or "rw"');
-        r.access = o.access || 'r';
       }
       if (o.class === 3) {
         if (!INTS[r.data.type]) throw Error('a register needs a whole-number type');
@@ -130,27 +149,45 @@ function checkModel(x) {
         r.scaler = o.scaler; r.unit = o.unit;
         if (o.source !== undefined) {
           if (!SOURCES.includes(o.source)) throw Error(`source must be one of: ${SOURCES.join(', ')}`);
-          if (r.access === 'rw') throw Error('an object with a source cannot be writable');
           r.source = o.source;
         }
         if (o.show !== undefined) r.show = o.show === true;
       }
+      if (!o.access || typeof o.access !== 'object' || Array.isArray(o.access)) throw Error('access must list rights per client address');
+      r.access = {};
+      for (const [c, v] of Object.entries(o.access)) {
+        if (!clients.has(Number(c))) throw Error(`access names client ${c}, which has no association`);
+        if (typeof v !== 'string' || !/^r?w?x?$/.test(v)) throw Error('access must use the letters r, w and x, in that order');
+        if (v.includes('w') && !r.data) throw Error('only classes 1 and 3 can be written');
+        if (v.includes('w') && r.source) throw Error('an object with a source cannot be writable');
+        if (v.includes('x') && o.class !== 70) throw Error('only class 70 has a method to execute');
+        if (v) r.access[Number(c)] = v;
+      }
       return r;
-    } catch (e) { throw Error(at + e.message + '.'); }
+    } catch (e) { throw Error(`Object ${i + 1}: ${e.message}.`); }
   });
   return out;
 }
 
 /* ---- Examples ---- */
 const u = (type, value) => ({ type, value });
-const reg = (obis, name, type, scaler, unit, source, show) => ({ class:3, obis, name, data:u(type, 0), access:'r', scaler, unit, source, ...(show && { show }) });
+const ALL = { 16:'r', 32:'r', 48:'r' }, STAFF = { 32:'r', 48:'r' }, EDIT = { 32:'r', 48:'rw' };
+const reg = (obis, name, type, scaler, unit, source, show, value = 0) => ({ class:3, obis, name, data:u(type, value), access:STAFF, scaler, unit, source, ...(show && { show }) });
+const ROLES = [
+  { name:'Public', client:16, auth:'none' },
+  { name:'Reader', client:32, auth:'low', password:'12345678' },
+  { name:'Operator', client:48, auth:'low', password:'87654321' }
+];
+const COMMON = [
+  { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true, access:{ 32:'r', 48:'rx' } },
+  { class:8, obis:'0.0.1.0.0.255', name:'Clock', access:ALL }
+];
 const EXAMPLES = {
   three: {
-    format:'cosem-meter', version:1, name:'Three-phase demo meter',
-    association:{ client:32, password:'12345678' },
+    format:'cosem-meter', version:2, name:'Three-phase demo meter', associations:ROLES,
     simulation:{ loads:[18, 11, 24], powerFactor:.92 },
     objects:[
-      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true), data:u('uint32', 1284650) },
+      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true, 1284650), access:ALL },
       reg('1.0.1.7.0.255', 'Power', 'uint32', 0, 'W', 'power', true),
       reg('1.0.32.7.0.255', 'Voltage L1', 'uint16', -1, 'V', 'voltageL1', true),
       reg('1.0.31.7.0.255', 'Current L1', 'uint16', -2, 'A', 'currentL1', true),
@@ -160,28 +197,26 @@ const EXAMPLES = {
       reg('1.0.72.7.0.255', 'Voltage L3', 'uint16', -1, 'V', 'voltageL3'),
       reg('1.0.51.7.0.255', 'Current L2', 'uint16', -2, 'A', 'currentL2'),
       reg('1.0.71.7.0.255', 'Current L3', 'uint16', -2, 'A', 'currentL3'),
-      { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true },
-      { class:8, obis:'0.0.1.0.0.255', name:'Clock' },
-      { class:1, obis:'0.0.42.0.0.255', name:'Logical device name', data:u('string', 'DEMO000000000001'), access:'r' },
-      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000001'), access:'rw' },
-      { class:1, obis:'0.0.96.1.10.255', name:'Installation record', access:'rw', data:u('structure', [
+      ...COMMON,
+      { class:1, obis:'0.0.42.0.0.255', name:'Logical device name', data:u('string', 'DEMO000000000001'), access:ALL },
+      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000001'), access:EDIT },
+      { class:1, obis:'0.0.96.1.10.255', name:'Installation record', access:EDIT, data:u('structure', [
         u('string', 'Demo site'), u('uint16', 100), u('boolean', true),
         u('array', [u('structure', [u('uint8', 1), u('string', 'Meter installed')]), u('structure', [u('uint8', 2), u('string', 'Seal applied')])])
       ]) }
     ]
   },
   single: {
-    format:'cosem-meter', version:1, name:'Single-phase demo meter',
-    association:{ client:32, password:'12345678' },
+    format:'cosem-meter', version:2, name:'Single-phase demo meter', associations:ROLES,
     simulation:{ loads:[9, 0, 0], powerFactor:.98 },
     objects:[
-      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true), data:u('uint32', 42310) },
+      { ...reg('1.0.1.8.0.255', 'Energy', 'uint32', 0, 'Wh', 'energy', true, 42310), access:ALL },
       reg('1.0.1.7.0.255', 'Power', 'uint16', 0, 'W', 'power', true),
       reg('1.0.12.7.0.255', 'Voltage', 'uint16', -1, 'V', 'voltageL1', true),
       reg('1.0.11.7.0.255', 'Current', 'uint16', -2, 'A', 'currentL1', true),
-      { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true },
-      { class:8, obis:'0.0.1.0.0.255', name:'Clock' },
-      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000002'), access:'rw' }
+      ...COMMON,
+      { class:1, obis:'0.0.42.0.0.255', name:'Logical device name', data:u('string', 'DEMO000000000002'), access:ALL },
+      { class:1, obis:'0.0.96.1.0.255', name:'Serial number', data:u('string', '0000000002'), access:EDIT }
     ]
   }
 };

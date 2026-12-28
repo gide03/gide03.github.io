@@ -14,7 +14,7 @@ function dissect(bytes, ctx, continued) {
   const [db, da] = address(), [sb, sa] = address();
   put('link', db, () => t().dst(da)); put('link', sb, () => t().src(sa));
   const c = bytes[p], info = !(c & 1), end = bytes.length - 3;
-  put('link', take(1), () => info ? t().iframe(c >> 1 & 7, c >> 5) : (c & 15) === 1 ? t().rr(c >> 5) : c === 0x93 ? t().snrm : c === 0x73 ? t().ua : t().ctl, c === 0x93);
+  put('link', take(1), () => info ? t().iframe(c >> 1 & 7, c >> 5) : (c & 15) === 1 ? t().rr(c >> 5) : c === 0x93 ? t().snrm : c === 0x73 ? t().ua : c === 0x53 ? t().disc : t().ctl, c === 0x93 || c === 0x53);
   if (p < end) {
     put('link', take(2), () => t().hcs);
     const body = bytes.slice(p, end);
@@ -35,12 +35,25 @@ function apdu(b, put, ctx, seg) {
   let p = 0;
   const tag = b[0], take = n => b.slice(p, p += n), svc = () => t().svc[tag];
   const result = () => { const c = b[p]; put('data', take(1), () => t().res(c, t().results[c] || t().other), c !== 0 || tag !== 0xC4); return c; };
-  if (tag === 0x60 || tag === 0x61) {
+  if (tag >= 0x60 && tag <= 0x63) {
     put('apdu', take(2), svc);
     while (p < b.length) {
       const g = b[p], n = 2 + b[p + 1];
       put(g === 0xAC || g === 0xA2 ? 'data' : 'apdu', take(n), () => t().ber[g] || t().ber.x, g === 0xA2);
     }
+    return;
+  }
+  if (tag === 0xD8) { put('data', b, () => t().exc, true); return; }
+  if ((tag === 0xC0 || tag === 0xC4) && b[1] === 2) { // block transfer
+    const u32 = at => b.slice(at, at + 4).reduce((a, x) => a * 256 + x, 0);
+    put('apdu', take(2), () => tag === 0xC0 ? t().next : t().withBlock, true);
+    const inv = b[p]; put('apdu', take(1), () => t().inv(inv));
+    if (tag === 0xC4) { const last = b[p]; put('apdu', take(1), () => t().last(last)); }
+    const no = u32(p); put('apdu', take(4), () => t().blockNo(no));
+    if (tag === 0xC0) return;
+    const c = b[p]; put('data', take(1), () => t().res(c, t().results[c] || t().other));
+    const n = b[p] & 128 ? b[p] & 127 : 0, size = n ? b.slice(p + 1, p + 1 + n).reduce((a, x) => a * 256 + x, 0) : b[p];
+    put('data', b.slice(p), () => t().blockOf(size));
     return;
   }
   if (!T.en.svc[tag] || b[1] !== 1) { put('apdu', b, () => ['APDU', '']); return; }
