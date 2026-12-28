@@ -1,3 +1,1 @@
 * text=auto
-engine/build.sh text eol=lf
-engine/gurux/** -text
