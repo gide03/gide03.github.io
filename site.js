@@ -6,7 +6,7 @@ const PAGE_ID = {
   h1:'Saya membuat firmware di dalam smart meter, dan alat yang berkomunikasi dengannya.',
   lead:'Saya Gidion, embedded systems engineer. Saya bekerja mulai dari mikrokontroler: firmware meter, pengujian integrasi otomatis, sampai perangkat lunak head-end yang mengendalikan dan memantau meter di lapangan.',
   email:'Kirim email', demo:'Smart meter yang berjalan di browser Anda dan menjawab permintaan DLMS/COSEM sungguhan.', openDemo:'Buka demo langsung',
-  projH:'Proyek', projP:'Smart metering dari perangkat sampai head-end. Detail klien dan internal dari proyek kantor tidak ditampilkan.',
+  projH:'Proyek', projP:'Smart metering dan lampu jalan, dari perangkat sampai jaringannya. Detail klien dan internal dari proyek kantor tidak ditampilkan.',
   skH:'Yang saya gunakan', skHw:'Prosesor', skSw:'Perangkat lunak', skOs:'Sistem operasi',
   skFw:'Bahasa, sisi perangkat', skTl:'Bahasa, alat dan aplikasi', skPr:'Protokol metering',
   ctH:'Mencari engineer embedded?', ctP:'Saya sedang mencari peran berikutnya. Ceritakan perangkat yang sedang Anda bangun.'

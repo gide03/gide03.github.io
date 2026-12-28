@@ -17,6 +17,17 @@ const PROJECTS = [
     demo:"virtual-meter/"
   },
   {
+    title:{ en:"Smart street light network", id:"Jaringan lampu jalan pintar" },
+    stack:"C, RF mesh, WebAssembly, JavaScript",
+    text:[
+      { en:"24 street light nodes that form their own radio network. Each one senses the light, switches its lamp, measures its power and passes on its neighbours' messages.",
+      id:"24 node lampu jalan yang membentuk jaringan radionya sendiri. Setiap node membaca cahaya, mengatur lampunya, mengukur dayanya, dan meneruskan pesan tetangganya." },
+      { en:"Cut the power to any pole and the others find a new route. The node firmware is C and independent of the hardware; the radio and the daylight are simulated.",
+      id:"Putuskan listrik satu tiang, dan yang lain mencari rute baru. Firmware node-nya ditulis dalam C dan tidak bergantung pada hardware; radio dan cahayanya disimulasikan." }
+    ],
+    demo:"virtual-pju/"
+  },
+  {
     title:{ en:"Three-phase meter firmware",
       id:"Firmware meter tiga fasa" },
     stack:"C, RTOS, DLMS/COSEM",
