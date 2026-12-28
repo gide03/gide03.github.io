@@ -9,7 +9,7 @@ const UNIT_NAMES = Object.fromEntries(Object.entries(UNITS).map(([k, v]) => [v, 
 
 const notes = {}; // status lines, redrawn when the language changes
 function note(where, f, bad) {
-  notes[where] = () => { $(where).textContent = f ? f() : ''; $(where).className = 'status' + (bad ? ' bad' : ''); };
+  notes[where] = () => { if (!$(where)) return; $(where).textContent = f ? f() : ''; $(where).className = 'status' + (bad ? ' bad' : ''); };
   notes[where]();
 }
 const canSwitch = () => !!session && !!relayObj && session.objects.some(o => o.class === 70 && o.obis === relayObj.obis && o.methods[1]);
@@ -89,23 +89,31 @@ function read(o, a) {
   const s = o.values[3], scale = o.class === 3 && a === 2 && s ? v => t().scaled(v, s.value[0].value, human(o, v)) : null;
   const x = record(() => `${t().read}: ${o.name}, ${t().attrs[o.class][a - 1]}`, eng.get(o, a), { name:o.name, scale });
   if (x.code) o.answer = { bad:true, text:() => t().refused + x.error };
-  else { o.values[a] = decode(x.data); o.answer = null; }
+  else { o.values[a] = decode(x.data); o.answer = null; if (a === writing(o)) o.editor = null; }
   return x;
 }
-function write(o, text) {
+// get returns the new value, or throws when what was typed is not valid.
+function write(o, a, get) {
   try {
-    const b = encode(parseValue(o.values[2].type, text));
-    if (b.length > 100) throw Error('the new value is larger than 100 bytes');
-    const x = record(() => `${t().write}: ${o.name}`, eng.set(o, b), { name:o.name });
+    const d = get(), b = encode(d);
+    if (b.length > MAX_VALUE_BYTES) throw Error(`the new value is larger than ${MAX_VALUE_BYTES} bytes`);
+    if (o.class === 3 && a === 3) checkScaler(d);
+    if (o.class === 8 && a === 3 && !(Math.abs(d.value) <= 840)) throw Error('the time zone must be -840 to 840 minutes');
+    const x = record(() => `${t().write}: ${o.name}, ${t().attrs[o.class][a - 1]}`, eng.set(o, a, b), { name:o.name });
     if (x.code) o.answer = { bad:true, text:() => t().refused + x.error };
     else {
-      const m = model.objects.find(y => y.class === o.class && y.obis === o.obis);
-      if (m) m.data = plain(decode(b)); // so that Save file keeps it
-      read(o, 2);
+      keep(o, a, plain(decode(b)));
+      o.editor = null;
+      delete o.values[a];
+      if (o.class === 3 && a === 3) { delete o.values[2]; sample(); }
+      if (o.attrs[a] & 1) read(o, a);
       o.answer = { text:() => t().written };
-      drawSetup();
+      render(); drawSetup();
     }
-  } catch (e) { o.answer = { bad:true, text:() => t().badText + e.message }; }
+  } catch (e) {
+    o.answer = e.shown ? null : { bad:true, text:() => t().badText + e.message };
+    if (e.shown) return; // redrawing would clear the editor's message
+  }
   drawClient();
 }
 function execute(o, method) {
@@ -116,13 +124,27 @@ function execute(o, method) {
   session.sel = o;
   sample(); render(); drawClient();
 }
+// The meter file can only hold units it knows.
+function checkScaler(d) {
+  const [s, unit] = d.value.map(x => x.value);
+  if (d.value.length !== 2 || !Number.isInteger(s) || Math.abs(s) > 9) throw Error('the scaler must be -9 to 9');
+  if (UNIT_NAMES[unit] === undefined) throw Error(`unit ${unit} is not one of: ${Object.entries(UNITS).map(([n, c]) => `${c} ${n || '-'}`).join(', ')}`);
+}
+// Copies a written value to the model, so that Save file keeps it. The clock itself is not saved.
+function keep(o, a, d) {
+  const m = model.objects.find(y => y.class === o.class && y.obis === o.obis);
+  if (!m) return;
+  if (o.class === 3 && a === 3) { m.scaler = d.value[0].value; m.unit = UNIT_NAMES[d.value[1].value]; }
+  else if (o.class === 8 && a === 3) m.timeZone = d.value;
+  else if (m.data) m.data = d;
+}
 // Turns what was typed into a value of the given type.
 function parseValue(type, text) {
   const value = type === 'string' || type === 'octet-string' ? text : type === 'boolean' ? { true:true, false:false }[text.trim()]
-    : INTS[type] ? text.trim() : JSON.parse(text);
+    : INTS[type] ? Number.isSafeInteger(Number(text.trim() || NaN)) ? Number(text) : text.trim()
+    : type === 'float32' || type === 'float64' ? Number(text.trim() || NaN) : JSON.parse(text);
   return { type, value };
 }
-const valueText = d => Array.isArray(d.value) ? JSON.stringify(plain(d).value, null, 1) : String(d.value);
 
 /* ---------- Value formatting ---------- */
 // Conformance block, first bit first, with the names used in IEC 62056-5-3.
@@ -136,6 +158,13 @@ function human(o, raw) {
 function dateTime(h) { // COSEM date-time: 12 bytes
   const b = h.split(' ').map(x => parseInt(x, 16)), two = n => String(n).padStart(2, '0');
   return b.length === 12 ? `${b[0] << 8 | b[1]}-${two(b[2])}-${two(b[3])} ${two(b[5])}:${two(b[6])}:${two(b[7])} UTC` : h;
+}
+// "2026-12-28 10:30:00", in UTC, to a COSEM date-time.
+function fromDateTime(s) {
+  const p = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)( UTC)?$/.exec(s.trim()), n = p ? p.slice(1, 7).map(Number) : [];
+  const d = p && new Date(Date.UTC(n[0], n[1] - 1, n[2], n[3], n[4], n[5]));
+  if (!p || d.toISOString().slice(0, 19) !== `${p[1]}-${p[2]}-${p[3]}T${p[4]}:${p[5]}:${p[6]}` || n[0] < 2000 || n[0] > 2037) throw Error('the time must look like 2026-12-28 10:30:00, from 2000 to 2037');
+  return { type:'octet-string', value:hex([n[0] >> 8, n[0] & 255, n[1], n[2], d.getUTCDay() || 7, n[3], n[4], n[5], 0, 0, 0, 0]) };
 }
 function pretty(o, a, d) {
   if (a === 1) return dots(d.value);
@@ -180,6 +209,31 @@ function drawClient() {
   box.scrollTop = top;
   drawAttributes(s.sel, det);
 }
+// The attribute being written: the one chosen, or the first that may be written.
+const writing = o => o.class === 15 ? 0 : o.edit || Object.keys(o.attrs).map(Number).find(a => o.attrs[a] & 2) || 0;
+// A write-only attribute cannot be read first, so its type is the standard one or is chosen by hand.
+const STANDARD = { '3/3':{ type:'structure', value:[u('int8', 0), u('enum', 255)] }, '8/2':u('octet-string', ''), '8/3':u('int16', 0) };
+function writeForm(o, a) {
+  const readable = o.attrs[a] & 1, d = o.values[a] || (readable ? null : STANDARD[o.class + '/' + a] || (o.guess ||= u('uint16', 0)));
+  if (!d) return el('p', { className:'meta', textContent:t().nothing });
+  const clock = o.class === 8 && a === 2;
+  const label = `${t().newValue}: ${t().attrs[o.class][a - 1]} (${clock ? 'UTC' : d.type})`, form = el('form', { className:'write' });
+  if (d === o.guess) form.append(field(t().type, select(Object.keys(TYPES).filter(x => x !== 'null' && x !== 'bit-string').map(x => [x, x]), d.type, v => { o.guess = u(v, blank(v)); o.editor = null; drawClient(); })));
+  let get;
+  if (isBox(d.type)) {
+    o.editor ||= valueEditor(d);
+    o.editor.redraw();
+    form.append(el('b', { textContent:label }), o.editor.el);
+    get = o.editor.get;
+  } else {
+    const box = el('input', { value:clock ? new Date().toISOString().slice(0, 19).replace('T', ' ') : String(d.value), spellcheck:false, autocomplete:'off', id:'newValue' });
+    form.append(el('label', { htmlFor:'newValue', textContent:label }), box);
+    get = () => clock ? fromDateTime(box.value) : parseValue(d.type, box.value);
+  }
+  form.append(el('button', { className:'btn small', textContent:t().write }));
+  form.onsubmit = e => { e.preventDefault(); write(o, a, get); };
+  return form;
+}
 function drawAttributes(o, box) {
   const names = t().attrs[o.class], ids = Object.keys(o.attrs).map(Number);
   const readable = ids.filter(a => o.attrs[a] & 1);
@@ -195,7 +249,13 @@ function drawAttributes(o, box) {
     }
     return el('tr', {}, el('th', { scope:'row' }, el('span', { className:'no', textContent:a }), names[a - 1] || '?'),
       el('td', { className:'acc', textContent:t().access[o.attrs[a]] ?? o.attrs[a] }), val,
-      el('td', {}, ...(o.attrs[a] & 1 ? [el('button', { type:'button', className:'chip', textContent:t().read, onclick() { read(o, a); drawClient(); } })] : [])));
+      el('td', {}, el('div', { className:'chips acts' },
+        ...(o.attrs[a] & 1 ? [el('button', { type:'button', className:'chip', textContent:t().read, onclick() { read(o, a); drawClient(); } })] : []),
+        ...(o.attrs[a] & 2 && o.class !== 15 ? [press(el('button', { type:'button', className:'chip', textContent:t().write, onclick() {
+          o.edit = a; o.editor = null; o.answer = null;
+          if (!o.values[a] && o.attrs[a] & 1) read(o, a);
+          drawClient();
+        } }), writing(o) === a)] : []))));
   });
   const kids = [
     el('div', { className:'busbar' }, el('div', {}, el('h4', { textContent:o.name }), el('p', { className:'meta', textContent:`${t().classes[o.class]}, ${o.obis}, v${o.version}` })),
@@ -205,14 +265,7 @@ function drawAttributes(o, box) {
   const run = Object.keys(o.methods).filter(m => o.methods[m] & 1 && t().methods[o.class]);
   const offered = run.filter(m => t().methods[o.class][m]);
   if (offered.length) kids.push(el('div', { className:'chips' }, ...offered.map(m => el('button', { type:'button', className:'btn small ghost', textContent:`${m} ${t().methods[o.class][m]}`, onclick:() => execute(o, +m) }))));
-  if (o.attrs[2] & 2 && o.class !== 15) {
-    if (!o.values[2]) kids.push(el('p', { className:'meta', textContent:t().nothing }));
-    else {
-      const nested = Array.isArray(o.values[2].value), input = el(nested ? 'textarea' : 'input', { value:valueText(o.values[2]), spellcheck:false, id:'newValue' });
-      kids.push(el('form', { className:'write', onsubmit(e) { e.preventDefault(); write(o, input.value); } },
-        el('label', { htmlFor:'newValue', textContent:`${t().newValue} (${o.values[2].type})` }), input, el('button', { className:'btn small', textContent:t().write })));
-    }
-  }
+  if (writing(o)) kids.push(writeForm(o, writing(o)));
   const says = el('p', { className:o.answer && o.answer.bad ? 'bad' : 'good', textContent:o.answer ? o.answer.text() : '' });
   says.setAttribute('role', 'status');
   box.replaceChildren(...kids, says);

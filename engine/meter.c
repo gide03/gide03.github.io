@@ -22,8 +22,7 @@
 #define MAX_OBJECTS 200
 #define MAX_ASSOCIATIONS 8
 #define SERVER_ADDRESS 1
-
-enum { CAN_READ = 1, CAN_WRITE = 2, CAN_EXECUTE = 4 };
+#define MAX_ATTRIBUTES 9
 
 static dlmsServerSettings srv;
 static dlmsSettings cli;
@@ -33,9 +32,13 @@ static int ready;
 static gxAssociationLogicalName *assocs[MAX_ASSOCIATIONS];
 static int assocCount;
 
-typedef struct { gxObject *obj; unsigned char access[MAX_ASSOCIATIONS]; } entry;
+/* Rights of one association on one object. attributes[i]: 0 none, 1 read, 2 write, 3 both.
+ * methods: bit n is set when method n may be executed. */
+typedef struct { unsigned char attributes[MAX_ATTRIBUTES + 1]; unsigned char methods; } rights;
+typedef struct { gxObject *obj; rights of[MAX_ASSOCIATIONS]; } entry;
 static entry entries[MAX_OBJECTS];
 static int entryCount;
+static int32_t clockOffset; /* Seconds between the meter clock and the browser clock. */
 
 EM_JS(void, js_frame, (int fromMeter, const unsigned char *p, int n), {
     Module.onFrame(fromMeter, Array.from(HEAPU8.subarray(p, p + n)));
@@ -58,13 +61,13 @@ static int assocOf(uint32_t client)
     return -1;
 }
 
-static int rights(dlmsSettings *s, gxObject *obj)
+static const rights *rightsOf(dlmsSettings *s, gxObject *obj)
 {
     int a = assocOf(s->clientAddress);
     for (int i = 0; a != -1 && i != entryCount; ++i)
         if (entries[i].obj == obj)
-            return entries[i].access[a];
-    return 0;
+            return &entries[i].of[a];
+    return NULL;
 }
 
 /* ---------------------------------------------------------------- Server */
@@ -72,7 +75,7 @@ static int rights(dlmsSettings *s, gxObject *obj)
 void time_now(gxtime *value, unsigned char meterTime)
 {
     (void)meterTime;
-    time_initUnix(value, (uint32_t)time(NULL));
+    time_initUnix(value, (uint32_t)(time(NULL) + clockOffset));
 }
 
 /* Milliseconds since start, used for the inactivity timeout. */
@@ -106,23 +109,21 @@ DLMS_SOURCE_DIAGNOSTIC svr_validateAuthentication(
 
 DLMS_ATTRIBUTE_ACCESS svr_getAttributeAccess(dlmsSettings *s, gxObject *obj, unsigned char index)
 {
-    int r;
+    const rights *r;
     if (obj->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)
     {
         int a = assocOf(s->clientAddress);
         /* A client sees its own association only, and never the password. */
         return a != -1 && obj == (gxObject *)assocs[a] && index != 7 ? DLMS_ACCESS_MODE_READ : DLMS_ACCESS_MODE_NONE;
     }
-    r = rights(s, obj);
-    if (index == 2 && (r & CAN_WRITE))
-        return r & CAN_READ ? DLMS_ACCESS_MODE_READ_WRITE : DLMS_ACCESS_MODE_WRITE;
-    return r & CAN_READ ? DLMS_ACCESS_MODE_READ : DLMS_ACCESS_MODE_NONE;
+    r = rightsOf(s, obj);
+    return r != NULL && index <= MAX_ATTRIBUTES ? (DLMS_ATTRIBUTE_ACCESS)r->attributes[index] : DLMS_ACCESS_MODE_NONE;
 }
 
 DLMS_METHOD_ACCESS_MODE svr_getMethodAccess(dlmsSettings *s, gxObject *obj, unsigned char index)
 {
-    (void)index;
-    return obj->objectType == DLMS_OBJECT_TYPE_DISCONNECT_CONTROL && (rights(s, obj) & CAN_EXECUTE)
+    const rights *r = rightsOf(s, obj);
+    return obj->objectType == DLMS_OBJECT_TYPE_DISCONNECT_CONTROL && r != NULL && (r->methods >> index & 1)
                ? DLMS_METHOD_ACCESS_MODE_ACCESS
                : DLMS_METHOD_ACCESS_MODE_NONE;
 }
@@ -171,7 +172,24 @@ void svr_preWrite(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a
 void svr_preGet(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
 void svr_postGet(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
 void svr_postRead(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
-void svr_postWrite(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
+
+/* A written clock keeps running from the new time. */
+void svr_postWrite(dlmsSettings *s, gxValueEventCollection *args)
+{
+    (void)s;
+    gxValueEventArg *e;
+    for (int i = 0; i != args->size; ++i)
+        if (vec_getByIndex(args, i, &e) == 0 && e->error == 0 && e->index == 2 &&
+            e->target->objectType == DLMS_OBJECT_TYPE_CLOCK)
+        {
+            /* timegm, because time_toUnixTime2 would use the time zone of the browser.
+             * The deviation is what to add to local time to get UTC, 0x8000 when not given. */
+            gxtime t = ((gxClock *)e->target)->time;
+            int32_t deviation = t.deviation == (short)0x8000 ? 0 : t.deviation;
+            clockOffset = (int32_t)(timegm(&t.value) + 60 * deviation - time(NULL));
+        }
+}
+
 void svr_postAction(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
 void svr_getDataType(dlmsSettings *s, gxValueEventCollection *a) { (void)s; (void)a; }
 int svr_connected(dlmsServerSettings *s) { (void)s; return 0; }
@@ -200,6 +218,7 @@ EMSCRIPTEN_KEEPALIVE void meter_reset(void)
     }
     clientReset();
     entryCount = assocCount = 0;
+    clockOffset = 0;
     bb_init(&result);
     svr_init(&srv, 1, DLMS_INTERFACE_TYPE_HDLC, FRAME_SIZE, PDU_SIZE, frameBuf, sizeof(frameBuf), pduBuf,
              sizeof(pduBuf));
@@ -256,17 +275,34 @@ EMSCRIPTEN_KEEPALIVE int meter_add(int cls, const unsigned char *ln, int scaler,
     return oa_push(&srv.base.objects, o);
 }
 
-/* Give one association rights on an object. Without rights it is not listed. */
-EMSCRIPTEN_KEEPALIVE int meter_access(int cls, const unsigned char *ln, int client, int bits)
+/* Set the rights of one association on one attribute, or with a negative index on one method.
+ * An object is listed for an association as soon as it has any right on it. */
+EMSCRIPTEN_KEEPALIVE int meter_access(int cls, const unsigned char *ln, int client, int index, int mode)
 {
+    static const rights none;
     int a = assocOf((uint32_t)client);
     gxObject *o = find(cls, ln);
     if (a == -1 || o == NULL)
         return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    if (index == 0 || index > MAX_ATTRIBUTES || index < -7 || mode < 1 || mode > 3)
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     for (int i = 0; i != entryCount; ++i)
-        if (entries[i].obj == o)
-            entries[i].access[a] = (unsigned char)bits;
-    return bits == 0 ? 0 : oa_push(&assocs[a]->objectList, o);
+    {
+        rights *r = &entries[i].of[a];
+        if (entries[i].obj != o)
+            continue;
+        if (memcmp(r, &none, sizeof(none)) == 0)
+        {
+            int ret = oa_push(&assocs[a]->objectList, o);
+            if (ret != 0)
+                return ret;
+        }
+        if (index > 0)
+            r->attributes[index] = (unsigned char)mode;
+        else
+            r->methods |= (unsigned char)(1 << -index);
+    }
+    return 0;
 }
 
 /* Set the value of a Data or Register from A-XDR bytes. */
@@ -310,7 +346,7 @@ EMSCRIPTEN_KEEPALIVE int meter_setRelay(const unsigned char *ln, int closed)
         return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
     d->outputState = closed != 0;
     d->controlState = closed ? DLMS_CONTROL_STATE_CONNECTED : DLMS_CONTROL_STATE_DISCONNECTED;
-    d->controlMode = DLMS_CONTROL_MODE_MODE_1;
+    d->controlMode = DLMS_CONTROL_MODE_MODE_4; /* Remote disconnect and direct remote reconnect. */
     return 0;
 }
 
@@ -319,6 +355,15 @@ EMSCRIPTEN_KEEPALIVE int meter_relay(const unsigned char *ln)
 {
     gxDisconnectControl *d = (gxDisconnectControl *)find(DLMS_OBJECT_TYPE_DISCONNECT_CONTROL, ln);
     return d == NULL ? -1 : d->outputState;
+}
+
+EMSCRIPTEN_KEEPALIVE int meter_setTimeZone(const unsigned char *ln, int minutes)
+{
+    gxClock *c = (gxClock *)find(DLMS_OBJECT_TYPE_CLOCK, ln);
+    if (c == NULL)
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    c->timeZone = (int16_t)minutes;
+    return 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int meter_start(void) { return svr_initialize(&srv); }

@@ -31,7 +31,7 @@ function encode(d, depth = 0) {
       if (typeof v !== 'boolean') throw Error('boolean needs true or false');
       return [tag, v ? 1 : 0];
     case 'float32': case 'float64': {
-      if (typeof v !== 'number') throw Error(`${d.type} needs a number`);
+      if (!Number.isFinite(v)) throw Error(`${d.type} needs a number`);
       const size = d.type === 'float32' ? 4 : 8, dv = new DataView(new ArrayBuffer(size));
       size === 4 ? dv.setFloat32(0, v) : dv.setFloat64(0, v);
       return [tag, ...new Uint8Array(dv.buffer)];
@@ -89,6 +89,52 @@ function parseObis(s) {
   if (!p || p.some(x => x > 255) || p.every(x => x === 0)) throw Error(`"${s}" is not an OBIS code`);
   return p;
 }
+/* ---- Access rights: per association, attribute and method ----
+ * In memory: { attributes:{ 2:'rw' }, methods:[1] }. In a file a shorthand is allowed:
+ * r = read every attribute, w = write attribute 2, x = execute every method. */
+const ATTRIBUTES = { 1:2, 3:3, 8:9, 70:4 };
+const WRITABLE = { 1:[2], 3:[2, 3], 8:[2, 3], 70:[] };
+const METHODS = { 1:[], 3:[], 8:[], 70:[1, 2] };
+// A value fed by the simulation cannot be written.
+const canWrite = (o, a) => WRITABLE[o.class].includes(a) && !(a === 2 && o.source);
+const MODES = { r:1, w:2, rw:3 };
+function expandAccess(o, v) {
+  const out = { attributes:{}, methods:[] };
+  if (typeof v === 'string') {
+    if (!/^r?w?x?$/.test(v)) throw Error('access must use the letters r, w and x, in that order');
+    if (v.includes('w') && !canWrite(o, 2)) throw Error('attribute 2 of this object cannot be written');
+    if (v.includes('x') && !METHODS[o.class].length) throw Error('this class has no method to execute');
+    for (let a = 1; a <= ATTRIBUTES[o.class]; a++) {
+      const m = (v.includes('r') ? 'r' : '') + (a === 2 && v.includes('w') ? 'w' : '');
+      if (m) out.attributes[a] = m;
+    }
+    if (v.includes('x')) out.methods = [...METHODS[o.class]];
+    return out;
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error('access must be letters, or attributes and methods');
+  const { attributes = {}, methods = [] } = v;
+  if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) throw Error('access.attributes must list rights per attribute');
+  for (const [k, m] of Object.entries(attributes)) {
+    const a = Number(k);
+    if (!Number.isInteger(a) || a < 1 || a > ATTRIBUTES[o.class]) throw Error(`class ${o.class} has no attribute ${k}`);
+    if (m === '') continue;
+    if (!Object.hasOwn(MODES, m)) throw Error('attribute rights must be "r", "w" or "rw"');
+    if (m.includes('w') && !canWrite(o, a)) throw Error(`attribute ${a} of this object cannot be written`);
+    out.attributes[a] = m;
+  }
+  if (!Array.isArray(methods) || methods.some(m => !METHODS[o.class].includes(m))) throw Error(`methods must be a list from: ${METHODS[o.class].join(', ') || 'none for this class'}`);
+  out.methods = METHODS[o.class].filter(m => methods.includes(m));
+  return out;
+}
+const sameAccess = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The shorthand when there is one, to keep files readable.
+function packAccess(o, v) {
+  for (const s of ['', 'r', 'rw', 'rx', 'rwx', 'w', 'x', 'wx']) {
+    try { if (sameAccess(expandAccess(o, s), v)) return s; } catch { /* not possible for this object */ }
+  }
+  return v.methods.length ? v : { attributes:v.attributes };
+}
+
 // Version 1 files had one association and one access value per object.
 function upgrade(x) {
   const c = x.association && x.association.client;
@@ -138,6 +184,10 @@ function checkModel(x) {
         if (typeof o.closed !== 'boolean') throw Error('closed must be true or false');
         r.closed = o.closed;
       }
+      if (o.class === 8) {
+        r.timeZone = o.timeZone ?? 0;
+        if (!Number.isInteger(r.timeZone) || Math.abs(r.timeZone) > 840) throw Error('timeZone must be -840 to 840 minutes');
+      }
       if (o.class === 1 || o.class === 3) {
         if (encode(o.data).length > MAX_VALUE_BYTES) throw Error(`the value is larger than ${MAX_VALUE_BYTES} bytes`);
         r.data = plain(o.data);
@@ -157,11 +207,8 @@ function checkModel(x) {
       r.access = {};
       for (const [c, v] of Object.entries(o.access)) {
         if (!clients.has(Number(c))) throw Error(`access names client ${c}, which has no association`);
-        if (typeof v !== 'string' || !/^r?w?x?$/.test(v)) throw Error('access must use the letters r, w and x, in that order');
-        if (v.includes('w') && !r.data) throw Error('only classes 1 and 3 can be written');
-        if (v.includes('w') && r.source) throw Error('an object with a source cannot be writable');
-        if (v.includes('x') && o.class !== 70) throw Error('only class 70 has a method to execute');
-        if (v) r.access[Number(c)] = v;
+        const e = expandAccess(r, v);
+        if (e.methods.length || Object.keys(e.attributes).length) r.access[Number(c)] = e;
       }
       return r;
     } catch (e) { throw Error(`Object ${i + 1}: ${e.message}.`); }
@@ -180,7 +227,7 @@ const ROLES = [
 ];
 const COMMON = [
   { class:70, obis:'0.0.96.3.10.255', name:'Relay', closed:true, access:{ 32:'r', 48:'rx' } },
-  { class:8, obis:'0.0.1.0.0.255', name:'Clock', access:ALL }
+  { class:8, obis:'0.0.1.0.0.255', name:'Clock', timeZone:0, access:{ 16:{ attributes:{ 1:'r', 2:'r' } }, 32:'r', 48:'rw' } }
 ];
 const EXAMPLES = {
   three: {

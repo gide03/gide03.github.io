@@ -7,7 +7,7 @@ const keyOf = o => o.class + '/' + o.obis;
 const copy = x => JSON.parse(JSON.stringify(x));
 
 // Applies a change to a copy of the current file. Returns false when the result is not valid.
-function change(f, done) {
+function change(f, done, errors = '#fileStatus') {
   try {
     const m = JSON.parse(exportText());
     f(m);
@@ -15,7 +15,7 @@ function change(f, done) {
     note('#fileStatus', done);
     syncText();
     return true;
-  } catch (e) { note('#fileStatus', () => t().badText + e.message, true); return false; }
+  } catch (e) { note(errors, e.shown ? null : () => t().badText + e.message, true); return false; }
 }
 
 /* ---------- Form helpers ---------- */
@@ -52,15 +52,17 @@ function savePeople() {
 }
 
 /* ---------- Objects ---------- */
-function edit(o) { draft = copy(o); draftKey = keyOf(o); drawObjects(); drawForm(); }
+function edit(o) { draft = copy(o); draftKey = keyOf(o); typed = editor = null; drawObjects(); drawForm(); }
 function drawObjects() {
   const box = $('#sObjects'), top = box.scrollTop;
   box.replaceChildren(...model.objects.map(o => objectButton(o, keyOf(o) === draftKey, `${t().classes[o.class]} (${o.class})${o.source ? ', ' + t().live : ''}`, () => edit(o))));
   box.scrollTop = top;
 }
 function newObject() {
+  typed = editor = null;
   draftKey = null;
-  draft = { class:1, obis:'', name:'', data:{ type:'uint16', value:0 }, access:Object.fromEntries(model.associations.filter(a => a.auth !== 'none').map(a => [a.client, 'r'])) };
+  draft = { class:1, obis:'', name:'', data:{ type:'uint16', value:0 }, access:{} };
+  for (const a of model.associations) if (a.auth !== 'none') draft.access[a.client] = expandAccess(draft, 'r');
   drawObjects(); drawForm();
   $('#sDetail input').focus();
 }
@@ -71,10 +73,52 @@ function setClass(c) {
   if (!hasData) delete draft.data; else if (!draft.data || c === 3 && !INTS[draft.data.type]) draft.data = { type:'uint16', value:0 };
   if (c === 3) { draft.scaler ??= 0; draft.unit ??= ''; } else for (const k of ['scaler', 'unit', 'source', 'show']) delete draft[k];
   if (c === 70) draft.closed ??= true; else delete draft.closed;
-  for (const k in draft.access) draft.access[k] = [...draft.access[k]].filter(x => x === 'r' || (x === 'w' ? hasData : c === 70)).join('');
+  if (c === 8) draft.timeZone ??= 0; else delete draft.timeZone;
+  // Attributes differ per class: who could use the object may now read it, nobody else.
+  for (const [k, v] of Object.entries(draft.access)) draft.access[k] = expandAccess(draft, v.methods.length || Object.keys(v.attributes).length ? 'r' : '');
 }
+function setRight(attributes, a, mode) { if (mode) attributes[a] = mode; else delete attributes[a]; }
+/* Rights as a table: a row per attribute and method, a column per association. */
+function accessTable(o) {
+  const names = t().attrs[o.class], people = model.associations;
+  const right = p => o.access[p.client] ||= { attributes:{}, methods:[] };
+  const cell = (row, p, options, value, set) => {
+    const s = select(options, value, set);
+    s.setAttribute('aria-label', `${row}, ${p.name}`);
+    s.dataset.right = value;
+    return el('td', {}, s);
+  };
+  const label = { '':t().access[0], r:t().access[1], w:t().access[2], rw:t().access[3] };
+  // Rebuilds only this table, so that nothing typed elsewhere in the form is lost.
+  const again = f => v => {
+    const at = [...wrap.querySelectorAll('select')].indexOf(document.activeElement);
+    f(v);
+    const next = accessTable(o);
+    wrap.replaceWith(next);
+    if (at >= 0) next.querySelectorAll('select')[at].focus();
+  };
+  const row = (no, name, cells) => el('tr', {}, el('th', { scope:'row' }, el('span', { className:'no', textContent:no }), name), ...cells);
+  const full = { attributes:Object.fromEntries(names.map((_, i) => [i + 1, canWrite(o, i + 1) ? 'rw' : 'r'])), methods:[...METHODS[o.class]] };
+  const none = { attributes:{}, methods:[] }, readAll = expandAccess(o, 'r');
+  const whole = [['none', t().access[0], none], ['read', t().readOnly, readAll], ...(sameAccess(full, readAll) ? [] : [['full', t().fullAccess, full]])];
+  const wrap = el('div', { className:'matrix' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', { scope:'col', textContent:t().rights }), ...people.map(p => el('th', { scope:'col' }, p.name, el('small', { textContent:` ${p.client}` }))))),
+    el('tbody', {},
+      row('', t().wholeObject, people.map(p => {
+        const now = whole.find(w => sameAccess(w[2], sorted(right(p)))), list = whole.map(w => [w[0], w[1]]);
+        return cell(t().wholeObject, p, now ? list : [['custom', t().custom], ...list], now ? now[0] : 'custom', again(v => { const w = whole.find(x => x[0] === v); if (w) o.access[p.client] = copy(w[2]); }));
+      })),
+      ...names.map((n, i) => row(i + 1, n, people.map(p => cell(n, p, (canWrite(o, i + 1) ? ['', 'r', 'w', 'rw'] : ['', 'r']).map(m => [m, label[m]]), right(p).attributes[i + 1] || '', again(v => setRight(right(p).attributes, i + 1, v)))))),
+      ...METHODS[o.class].map(m => row(m, `${t().method}: ${t().methods[o.class][m]}`, people.map(p => cell(t().methods[o.class][m], p, [['', t().access[0]], ['x', t().x]], right(p).methods.includes(m) ? 'x' : '', again(v => {
+        const r = right(p); r.methods = METHODS[o.class].filter(x => x === m ? v : r.methods.includes(x));
+      }))))))));
+  return wrap;
+}
+const sorted = r => ({ attributes:Object.fromEntries(Object.entries(r.attributes)), methods:[...r.methods].sort() });
 const blank = type => INTS[type] || type[0] === 'f' ? 0 : type === 'boolean' ? false : type === 'array' || type === 'structure' ? [] : '';
-let typed = null; // text of the value field, checked when the object is saved
+// The value being edited, checked when the object is saved: typed text for a simple
+// value, an editor for an array or structure.
+let typed = null, editor = null;
 function drawForm() {
   const o = draft, box = $('#sDetail');
   if (!o) { box.replaceChildren(); return; }
@@ -86,42 +130,45 @@ function drawForm() {
   ];
   if (o.data) {
     const types = Object.keys(TYPES).filter(x => o.class === 3 ? INTS[x] : x !== 'null' && x !== 'bit-string');
-    rows.push(field(t().type, select(types.map(x => [x, x]), o.data.type, redraw(v => o.data = { type:v, value:blank(v) }))));
+    rows.push(field(t().type, select(types.map(x => [x, x]), o.data.type, redraw(v => {
+      if (editor && isBox(v)) editor.setType(v); else editor = null;
+      o.data = { type:v, value:isBox(v) && isBox(o.data.type) ? o.data.value : blank(v) };
+    }))));
   }
   if (o.class === 3) rows.push(
     field(t().scaler, input(o.scaler, v => o.scaler = v === '' ? NaN : Number(v), { type:'number', min:-9, max:9 })),
     field(t().unit, select(Object.keys(UNITS).map(x => [x, x || t().noUnit]), o.unit, v => o.unit = v)),
     field(t().sourceL, select([['', t().fixed], ...SOURCES.map(s => [s, s])], o.source || '', redraw(v => {
-      if (v) { o.source = v; for (const k in o.access) o.access[k] = o.access[k].replace('w', ''); } else delete o.source;
+      if (v) { o.source = v; for (const { attributes } of Object.values(o.access)) if (/w/.test(attributes[2])) setRight(attributes, 2, attributes[2].replace('w', '')); } else delete o.source;
     }))));
+  if (o.class === 8) rows.push(field(t().zone, input(o.timeZone, v => o.timeZone = v === '' ? NaN : Number(v), { type:'number', min:-840, max:840 })));
   const kids = [el('h4', { textContent:draftKey ? o.name : t().newObject }), el('div', { className:'grid' }, ...rows)];
   if (o.data && !o.source) {
-    const nested = Array.isArray(o.data.value);
-    kids.push(field(t().valueL, el(nested ? 'textarea' : 'input', { value:typed ?? valueText(o.data), spellcheck:false, oninput:e => typed = e.target.value })));
+    if (isBox(o.data.type)) {
+      editor ||= valueEditor(o.data);
+      kids.push(el('div', { className:'boxed' }, el('span', { className:'meta', textContent:t().valueL }), editor.el));
+    } else kids.push(field(t().valueL, input(typed ?? String(o.data.value), v => typed = v)));
   }
   if (o.class === 3) kids.push(check(t().show, !!o.show, v => o.show = v));
   if (o.class === 70) kids.push(check(t().relayClosed, o.closed, v => o.closed = v));
-  const letters = o.class === 70 ? 'rx' : o.data && !o.source ? 'rw' : 'r';
-  kids.push(el('fieldset', {}, el('legend', { textContent:t().rights }), ...model.associations.map(a => el('div', { className:'right' }, el('span', { textContent:`${a.name} (${a.client})` }),
-    ...[...letters].map(l => check(t()[l], (o.access[a.client] || '').includes(l), on => {
-      const have = o.access[a.client] || '';
-      o.access[a.client] = [...'rwx'].filter(x => x === l ? on : have.includes(x)).join('');
-    }))))));
+  kids.push(accessTable(o));
   kids.push(el('div', { className:'chips' }, el('button', { className:'btn small', textContent:t().saveObject }),
     ...(draftKey ? [el('button', { type:'button', className:'chip', textContent:t().deleteObject, disabled:model.objects.length < 2, onclick:removeObject })] : [])));
+  kids.push(el('p', { id:'formStatus' }));
   box.replaceChildren(...kids);
 }
 function saveObject() {
   const o = draft, was = draftKey;
   const ok = change(m => {
-    if (o.data && !o.source && typed !== null) {
-      try { o.data = parseValue(o.data.type, typed); } catch (e) { throw Error(e.message); }
+    if (o.data && !o.source) {
+      if (editor) o.data = editor.get();
+      else if (typed !== null) o.data = parseValue(o.data.type, typed);
     }
     const i = m.objects.findIndex(x => keyOf(x) === was);
     if (i < 0) m.objects.push(o);
     else m.objects[i] = o.source && m.objects[i].source === o.source ? { ...o, data:{ ...o.data, value:o.data.type === m.objects[i].data.type ? m.objects[i].data.value : 0 } } : o;
     draftKey = keyOf(o);
-  }, () => t().savedObject(o.name));
+  }, () => t().savedObject(o.name), '#formStatus');
   if (!ok) draftKey = was;
 }
 function removeObject() {
@@ -134,7 +181,7 @@ function drawSetup() {
   $('#modelName').textContent = model.name;
   people = model.associations.map(a => ({ ...a, was:a.client }));
   const o = model.objects.find(x => keyOf(x) === draftKey) || model.objects[0];
-  draft = copy(o); draftKey = keyOf(o); typed = null;
+  draft = copy(o); draftKey = keyOf(o); typed = editor = null;
   drawPeople(); drawObjects(); drawForm();
 }
 

@@ -45,7 +45,11 @@ async function startEngine() {
         ok(M._meter_add(o.class, ln, o.scaler || 0, UNITS[o.unit] ?? 255));
         if (o.data) push(o);
         if (o.class === 70) ok(M._meter_setRelay(ln, o.closed ? 1 : 0));
-        for (const [c, v] of Object.entries(o.access)) ok(M._meter_access(o.class, ln, +c, [...v].reduce((s, x) => s | { r:1, w:2, x:4 }[x], 0)));
+        if (o.class === 8) ok(M._meter_setTimeZone(ln, o.timeZone));
+        for (const [c, v] of Object.entries(o.access)) {
+          for (const [a, m] of Object.entries(v.attributes)) ok(M._meter_access(o.class, ln, +c, +a, MODES[m]));
+          for (const m of v.methods) ok(M._meter_access(o.class, ln, +c, -m, 1));
+        }
       });
       ok(M._meter_start());
     },
@@ -56,7 +60,7 @@ async function startEngine() {
     disconnect:() => run(() => M._client_disconnect()),
     info:n => M._client_info(n),
     get:(o, a) => run(() => at(o, ln => M._client_get(o.class, ln, a))),
-    set:(o, b) => run(() => at(o, ln => bytes(b, (p, n) => M._client_set(o.class, ln, 2, p, n)))),
+    set:(o, a, b) => run(() => at(o, ln => bytes(b, (p, n) => M._client_set(o.class, ln, a, p, n)))),
     action:(o, m) => run(() => at(o, ln => M._client_action(o.class, ln, m))),
     relay:o => at(o, ln => M._meter_relay(ln)) === 1
   };
@@ -112,7 +116,8 @@ function drawRegs() {
 /* ---------- Loading a meter ---------- */
 function exportText() {
   sample();
-  const { format, version, name, associations, objects } = model;
+  const { format, version, name, associations } = model;
+  const objects = model.objects.map(o => ({ ...o, access:Object.fromEntries(Object.entries(o.access).map(([c, v]) => [c, packAccess(o, v)])) }));
   return JSON.stringify({ format, version, name, associations, simulation:{ loads:[...sim.set], powerFactor:sim.pf }, objects }, null, 2);
 }
 // Checks and loads a model. Nothing changes when the model is rejected.
