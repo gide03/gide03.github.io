@@ -1,0 +1,4 @@
+# Run by fix-tender.py on the body of the tender: joins the split corners, turns faces that look inwards, closes the small hole in the frame.
+| weld(eps=1e-4)
+| fix_normals()
+| fill_holes(max_edges=6)
