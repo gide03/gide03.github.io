@@ -9,7 +9,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/track.ts` | The track: one closed loop along the track bed of the island model, the point and direction at any distance along it, and `sweep`, which pulls a cross-section along it (ballast, rails, tunnel lining) |
 | `src/island.ts` | Loads the island model and its pictures, and finds the height of the ground at a point |
 | `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
-| `src/stations.ts` | The three stations: a name board each, a robot arm that moves, an electricity meter that counts, a notice board and a post box |
+| `src/stations.ts` | The three stations: a name board each, the robotics station with its moving robot arm and dish, an electricity meter that counts, a notice board and a post box |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, and the three views (island, follow, cab) |
 | `src/sound.ts` | The whistle, made with the Web Audio API |
@@ -72,16 +72,30 @@ The centre line of the track was measured once from the model and is a list of n
 The colour map of the source is 1024 pixels. It goes through the same two tools as the train's, with a weaker grade.
 
 ```
-blender -b --factory-startup -P tools/build-island.py -- <island.fbx> public/models/island.glb
+blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-full.glb
+blender -b --factory-startup -P tools/cut-station.py -- island-full.glb public/models/island.glb      # always after build-island.py
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
 python tools/textures.py island island-4k.png <normal.jpg> 1024 0.45 public/models
 ```
 
-Everything in `public/models/` is 6.6 MB. A visitor downloads 5.6 MB of it, a phone 3.8 MB.
+`tools/cut-station.py` takes the station that is part of the source (platform, shelter, lamp, tower, robot arm) out of `island.glb` and closes the ground
+with grass. The robotics station below stands there.
+
+## The robotics station
+
+`tools/robot-station.sculta` is the source of `robot-station.glb`: a script for [Sculta](https://github.com/wrong-nebula/sculta). It has no textures;
+colours are in the materials and the corners. Its origin is the middle of the track, and its platforms follow the curve of the track.
+The nodes `dish` and `turn` turn around y; `upper`, `fore` and `hand` turn around z. The page joins all other meshes that share a material.
+
+```
+sculta eval --strict --scene --out public/models/robot-station.glb tools/robot-station.sculta
+```
+
+Everything in `public/models/` is 7.8 MB. A visitor downloads 6.7 MB of it, a phone 4.9 MB.
 
 ## What to change where
 
-- Where a station is, where its name board and its own thing stand, and what the board says: `PLACES` in `stations.ts`.
+- Where a station is, where its name board and its own thing stand, and what the board says: `PLACES` in `stations.ts`. The robotics model: `ROBOTICS`.
 - What a station's label says and where it links to: `station` in `i18n.ts` and `STATIONS` in `App.tsx`.
 - Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `MOUTH` in `tools/build-island.py` for the opening in the rock).
 - Order and spacing of the vehicles: `VEHICLES` and `GAP` in `train.ts`.
