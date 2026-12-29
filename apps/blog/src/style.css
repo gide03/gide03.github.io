@@ -1,0 +1,29 @@
+/* On top of the portfolio's own style.css. */
+:root{--mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace}
+main:focus{outline:0}
+button.skip{border:0}
+.list{padding-block:clamp(1.5rem,4vw,3rem) 5rem}
+.list article{margin-top:2.2rem}
+.list article+article{margin-top:0}
+.list h2{font-size:1.35rem;letter-spacing:0}
+
+.post{display:block;border:0;padding-block:clamp(1.5rem,4vw,3rem) 5rem}
+.post>header,.prose>*{max-width:42rem;margin-inline:auto}
+.post h1{font-size:clamp(1.9rem,4vw,2.7rem)}
+.prose>*+*{margin-top:1.1rem}
+.prose{margin-top:1.6rem}
+.prose>h2{font-size:1.55rem;margin-top:2.6rem}
+.prose>h3{margin-top:1.9rem}
+.prose li+li{margin-top:.35rem}
+.prose code{font:.9em var(--mono);background:var(--card);border-radius:3px;padding:.1em .3em}
+.prose pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1rem;overflow-x:auto;line-height:1.5}
+.prose pre code{background:none;padding:0;font-size:.85rem}
+.prose blockquote{border-left:3px solid var(--line);padding-left:1rem;color:var(--mute);margin-inline:auto}
+.prose figure{margin-block:1.8rem}
+.prose>figure,.prose>.gallery{max-width:52rem}
+.prose img{width:100%;margin:0;border:1px solid var(--line);border-radius:6px}
+.prose figcaption{color:var(--mute);font-size:.92rem;margin-top:.5rem}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-block:1.8rem}
+.gallery figure{margin:0}
+.gallery img{aspect-ratio:4/3;object-fit:cover}
+.gap div{display:grid;place-items:center;min-height:13rem;border:2px dashed var(--line);border-radius:6px;padding:1rem;color:var(--mute);font:.85rem var(--mono);overflow-wrap:anywhere}

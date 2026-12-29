@@ -18,6 +18,16 @@ const PROJECTS = [
     demo:"virtual-meter/"
   },
   {
+    title:"Particle filter",
+    stack:"TypeScript, three.js, React, sensor fusion",
+    image:"particle-filter.webp",
+    text:[
+      { en:"A robot that doesn't know where it is finds its place on the field with wheel encoders and a camera. Kidnap it, switch the camera off, and watch hundreds of guesses agree again. I first wrote this technique for our soccer robots at university, and I still admire it.",
+        id:"Robot yang tidak tahu posisinya menemukan tempatnya di lapangan dengan encoder roda dan kamera. Culik robotnya, matikan kameranya, dan lihat ratusan tebakan kembali sepakat. Teknik ini pertama kali saya tulis untuk robot sepak bola kami semasa kuliah, dan sampai sekarang saya mengaguminya." }
+    ],
+    demo:"particle-filter/"
+  },
+  {
     title:{ en:"Steam island", id:"Pulau kereta uap" },
     stack:"three.js, React, TypeScript, Blender",
     image:"steam-island.webp",
