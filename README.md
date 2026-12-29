@@ -8,8 +8,9 @@ The published site is the build output in `dist/`.
 | `index.html`, `style.css` | Portfolio page, with the English text. Static, no build |
 | `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a card |
 | `site.js` | Indonesian page text, language switch, draws the catalog |
-| `virtual-*.webp` | Pictures for the demo cards, 5:3 |
+| `virtual-*.webp`, `steam-island.webp` | Pictures for the demo cards, 5:3 |
 | `apps/virtual-meter/` | DLMS/COSEM meter demo |
+| `apps/steam-island/` | Steam train diorama on a floating island, in three.js |
 | `scripts/build.mjs` | Builds everything into `dist/` |
 | `scripts/vite.app.mjs` | Vite settings shared by the apps: React, React Compiler, relative links |
 

@@ -18,6 +18,16 @@ const PROJECTS = [
     demo:"virtual-meter/"
   },
   {
+    title:{ en:"Steam island", id:"Pulau kereta uap" },
+    stack:"three.js, React, TypeScript, Blender",
+    image:"steam-island.webp",
+    text:[
+      { en:"A diorama in the browser: a steam train runs around a floating island, through a tunnel and over a stream that falls off the edge. Follow the train, ride in the cab, or switch to night. The island is built by code. The train model came as one mesh and was split into four vehicles with a Blender script.",
+      id:"Diorama di browser: kereta uap berkeliling di pulau melayang, masuk terowongan, dan melintasi sungai yang jatuh dari tepi pulau. Ikuti keretanya, naik di kabin, atau ganti ke malam. Pulaunya dibuat dengan kode. Model keretanya datang sebagai satu mesh, lalu dipisah menjadi empat kendaraan dengan skrip Blender." }
+    ],
+    demo:"steam-island/"
+  },
+  {
     hidden:true,
     title:{ en:"Smart street light network", id:"Jaringan lampu jalan pintar" },
     stack:"C, RF mesh, WebAssembly, React",
