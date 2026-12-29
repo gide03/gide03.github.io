@@ -6,9 +6,9 @@ The published site is the build output in `dist/`.
 | Path | Purpose |
 |---|---|
 | `index.html`, `style.css` | Portfolio page, with the English text. Static, no build |
-| `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a card |
+| `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a short link under the island |
 | `site.js` | Indonesian page text, language switch, draws the catalog |
-| `virtual-*.webp`, `steam-island.webp`, `particle-filter.webp` | Pictures for the demo cards, 5:3 |
+| `steam-island.webp`, `steam-island-night.webp` | The island under the introduction, by day and for dark mode, 1600x760 |
 | `apps/virtual-meter/` | DLMS/COSEM meter demo |
 | `apps/virtual-pju/` | Street light mesh demo |
 | `apps/virtual-gimbal/` | Camera gimbal demo: sensor fusion and control, made for a phone |
@@ -47,4 +47,4 @@ The page links to the demos as `virtual-meter/` and so on, and the demos link ba
 ## Add a demo
 
 1. Copy the layout of an existing app into `apps/<name>/`. Its `vite.config.mjs` only calls `appConfig`.
-2. Add a block with `demo:"<name>/"` to `projects.js`, and a 5:3 picture next to it.
+2. Add a block with `demo:"<name>/"` to `projects.js`. It becomes a short link under the island on the portfolio page.

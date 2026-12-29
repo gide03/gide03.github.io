@@ -1,20 +1,17 @@
 'use strict';
 
 // The project catalog, in display order. Copy a block to add a project.
-// A project with a demo is shown as a card with a picture (5:3), any other as a row.
-// Needed: title, stack, text (one string per paragraph).
+// A project with a demo is shown as a short link under the steam island, any other as a row.
+// Needed: title, text (one string per paragraph). A row also needs stack; a demo can name its station on the island.
 // Optional: role, flow (steps), image and imageDark (file names), demo and code (links). Leave out what does not apply.
 // hidden:true keeps a project off the page.
 // Text is either one string, or { en, id } when the two languages differ.
 const PROJECTS = [
   {
+    station:{ en:"Metering station", id:"Stasiun Metering" },
     title:"Virtual meter",
-    stack:"C, WebAssembly, React, DLMS/COSEM",
-    image:"virtual-meter-light.webp", imageDark:"virtual-meter-dark.webp",
-    text:[
-      { en:"A working electricity meter. Its DLMS/COSEM server and client are the Gurux C stack, so the login, the access rights and the frames are real. Edit its objects and follow every frame field by field.",
-      id:"Meter listrik yang berfungsi. Server dan client DLMS/COSEM-nya memakai stack C dari Gurux, sehingga login, hak akses, dan frame-nya sungguhan. Ubah objeknya dan ikuti setiap frame bagian demi bagian." }
-    ],
+    text:[{ en:"A working electricity meter in real C code, compiled to WebAssembly. Log in and follow every DLMS/COSEM frame.",
+      id:"Meter listrik yang berfungsi, dari kode C sungguhan yang di-compile ke WebAssembly. Login dan ikuti setiap frame DLMS/COSEM." }],
     demo:"virtual-meter/"
   },
   {
@@ -28,24 +25,18 @@ const PROJECTS = [
     demo:"virtual-gimbal/"
   },
   {
+    station:{ en:"Robotics station", id:"Stasiun Robotika" },
     title:"Particle filter",
-    stack:"TypeScript, three.js, React, sensor fusion",
-    image:"particle-filter.webp",
-    text:[
-      { en:"A robot that doesn't know where it is finds its place on the field with wheel encoders and a camera. Kidnap it, switch the camera off, and watch hundreds of guesses agree again. I first wrote this technique for our soccer robots at university, and I still admire it.",
-        id:"Robot yang tidak tahu posisinya menemukan tempatnya di lapangan dengan encoder roda dan kamera. Culik robotnya, matikan kameranya, dan lihat ratusan tebakan kembali sepakat. Teknik ini pertama kali saya tulis untuk robot sepak bola kami semasa kuliah, dan sampai sekarang saya mengaguminya." }
-    ],
+    text:[{ en:"A lost robot finds its place on the field again with wheel encoders and a camera. Kidnap it and watch.",
+      id:"Robot yang tersesat menemukan lagi posisinya di lapangan dengan encoder roda dan kamera. Culik robotnya dan lihat." }],
     demo:"particle-filter/"
   },
   {
-    title:{ en:"Steam island", id:"Pulau kereta uap" },
-    stack:"three.js, React, TypeScript, Blender",
-    image:"steam-island.webp",
-    text:[
-      { en:"A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations: Robotics, Metering and Personal blog. Follow the train, ride in the cab, or switch to night. The island model came with a train fused into it, and the train model came as one mesh. Blender scripts cut the old train out and split the new one into four vehicles. The rails are drawn by code.",
-      id:"Diorama di browser: kereta uap berkeliling di pulau melayang, masuk terowongan, dan melewati tiga stasiun: Robotika, Metering, dan Blog pribadi. Ikuti keretanya, naik di kabin, atau ganti ke malam. Model pulaunya datang dengan kereta yang menyatu di dalamnya, dan model keretanya datang sebagai satu mesh. Skrip Blender membuang kereta lama dan memisah kereta baru menjadi empat kendaraan. Relnya digambar dengan kode." }
-    ],
-    demo:"steam-island/"
+    station:{ en:"Blog station", id:"Stasiun Blog" },
+    title:{ en:"Building soccer robots", id:"Membangun robot sepak bola" },
+    text:[{ en:"From 2016 to 2019 in a university robotics team: 400 volt kicks, trial and error, and second place in the country.",
+      id:"Dari 2016 sampai 2019 di tim robotik kampus: tendangan 400 volt, trial and error, dan juara 2 nasional." }],
+    demo:"blog/soccer-robots/"
   },
   {
     hidden:true,
