@@ -6,28 +6,36 @@ import { loadStations, type StationId } from './stations';
 import { loadTrain } from './train';
 import { createWorld, type View, type World } from './world';
 
-const VIEWS: View[] = ['orbit', 'chase', 'cab'];
+const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
-// Each station stands for one kind of project; a station with a demo links to it.
-const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'robotics', demo: '../virtual-gimbal/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'blog' }];
+// The stops of the tour, in the order in which the train reaches them. A station with a demo links to it; the others are still being made.
+const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics' }, { id: 'blog' }];
+
+// It is day until the visitor chooses night.
+function firstNight() {
+  try { return localStorage.getItem('steam-island-sky') === 'night'; } catch { return false; }
+}
 
 export function App() {
   const [lang, setLang] = useState<Lang>(firstLang);
   const [phase, setPhase] = useState<'loading' | 'running' | 'failed'>('loading');
   const [kmh, setKmh] = useState(30);
-  const [moving, setMoving] = useState(true);
-  const [view, setView] = useState<View>('orbit');
-  const [night, setNight] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const [moving, setMoving] = useState(false);
+  const [step, setStep] = useState(0);          // the stop where the train is, or to which it drives
+  const [riding, setRiding] = useState(false);
+  const [view, setView] = useState<View>('tour');
+  const [night, setNight] = useState(firstNight);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const card = useRef<HTMLElement>(null);
   const world = useRef<World | null>(null);
   const labels = useRef<Partial<Record<StationId, HTMLElement | null>>>({});
-  const t = DICT[lang];
+  const t = DICT[lang], tour = view === 'tour', stop = STATIONS[step], next = (step + 1) % STATIONS.length;
 
   useEffect(() => {
     let gone = false, made: World | null = null;
     Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge()]).then(([train, island, stations, bridge]) => {
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches }, id => labels.current[id] ?? null);
+      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.setView(view);
       if (import.meta.env.DEV) Object.assign(window, { world: made });
@@ -43,6 +51,28 @@ export function App() {
     try { localStorage.setItem('lang', lang); } catch { /* storage can be blocked */ }
   }, [lang]);
 
+  useEffect(() => {
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#0b1230' : '#8fc7ee');
+    try { localStorage.setItem('steam-island-sky', night ? 'night' : 'day'); } catch { /* storage can be blocked */ }
+  }, [night]);
+
+  // The world keeps the train above the card.
+  useEffect(() => {
+    const el = card.current;
+    if (!el || !tour) return;
+    const seen = new ResizeObserver(() => world.current?.setCover(el.offsetHeight));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [phase, tour]);
+
+  function rideTo(i: number) {
+    setStep(i); setRiding(true); setMoving(false);
+    world.current?.goTo(STATIONS[i].id, () => setRiding(false));
+  }
+  function explore(on: boolean) {
+    look(on ? 'orbit' : 'tour');
+    if (on) { setRiding(false); drive(kmh || 30, true); } else rideTo(step);
+  }
   function drive(nextKmh: number, nextMoving: boolean) {
     setKmh(nextKmh);
     setMoving(nextMoving);
@@ -57,8 +87,15 @@ export function App() {
     world.current?.setNight(on);
   }
 
+  const sky = (
+    <div className="seg" role="group" aria-label={t.sky}>
+      <button type="button" aria-pressed={!night} onClick={() => dusk(false)}>{t.day}</button>
+      <button type="button" aria-pressed={night} onClick={() => dusk(true)}>{t.night}</button>
+    </div>
+  );
+
   return (
-    <div className={night ? 'app is-night' : 'app'}>
+    <div className={`app${night ? ' is-night' : ''}${tour ? ' touring' : ''}`}>
       <div className="sky day" />
       <div className="sky dark" />
       <canvas ref={canvas} role="img" aria-label={t.stage} />
@@ -80,7 +117,30 @@ export function App() {
         </nav>
       )}
       {phase !== 'running' && <p className="status" role="status">{phase === 'loading' ? t.loading : t.failed}</p>}
-      {phase === 'running' && (
+      {phase === 'running' && tour && (
+        <section className="panel" ref={card} aria-label={t.tour}>
+          <div className="card">
+            <ol className="steps" aria-label={t.stations}>
+              {STATIONS.map(({ id }, i) => <li key={id} aria-current={i === step ? 'step' : undefined}>{t.station[id].name}</li>)}
+            </ol>
+            <div aria-live="polite">
+              {riding ? <><h2>{t.heading(t.station[stop.id].name)}</h2><p>{t.enjoy}</p></> : <>
+                <h2>{t.station[stop.id].title}{!stop.demo && <span className="badge">{t.ongoing}</span>}</h2>
+                <p>{t.station[stop.id].about}</p>
+              </>}
+            </div>
+            <div className="actions">
+              {!riding && stop.demo && <a className="btn" href={stop.demo}>{t.openDemo}</a>}
+              <button type="button" className="btn main" disabled={riding} onClick={() => rideTo(next)}>{riding ? t.onTheWay : next ? t.next(t.station[STATIONS[next].id].name) : t.again(t.station[STATIONS[0].id].name)}</button>
+            </div>
+          </div>
+          <div className="row">
+            {sky}
+            <button type="button" className="chip" onClick={() => explore(true)}>{t.explore}</button>
+          </div>
+        </section>
+      )}
+      {phase === 'running' && !tour && (
         <section className="panel" aria-label={t.controls}>
           {view === 'orbit' && <p className="hint">{t.hint}</p>}
           <div className="row">
@@ -95,8 +155,9 @@ export function App() {
             <div className="seg" role="group" aria-label={t.view}>
               {VIEWS.map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => look(v)}>{t.views[v]}</button>)}
             </div>
-            <button type="button" className="chip" aria-pressed={night} onClick={() => dusk(!night)}>{t.night}</button>
+            {sky}
             <button type="button" className="chip" onClick={() => world.current?.whistle()}>{t.whistle}</button>
+            <button type="button" className="chip" onClick={() => explore(false)}>{t.back2tour}</button>
           </div>
         </section>
       )}
