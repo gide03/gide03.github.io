@@ -9,7 +9,7 @@
 const PROJECTS = [
   {
     title:"Virtual meter",
-    stack:"C, WebAssembly, JavaScript, DLMS/COSEM",
+    stack:"C, WebAssembly, React, DLMS/COSEM",
     image:"virtual-meter-light.webp", imageDark:"virtual-meter-dark.webp",
     text:[
       { en:"A working electricity meter. Its DLMS/COSEM server and client are the Gurux C stack, so the login, the access rights and the frames are real. Edit its objects and follow every frame field by field.",
@@ -20,7 +20,7 @@ const PROJECTS = [
   {
     hidden:true,
     title:{ en:"Smart street light network", id:"Jaringan lampu jalan pintar" },
-    stack:"C, RF mesh, WebAssembly, JavaScript",
+    stack:"C, RF mesh, WebAssembly, React",
     image:"virtual-pju.webp",
     text:[
       { en:"24 street light nodes run the same firmware and form their own RF mesh. Cut a pole's power or break its lamp, and watch the network find a new route and report the fault. The radio is simulated.",
