@@ -1,1 +1,90 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"/><link rel="icon" href="/favicon.ico"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="theme-color" content="#000000"/><meta name="description" content="Web site created using create-react-app"/><link rel="apple-touch-icon" href="/logo192.png"/><link rel="manifest" href="/manifest.json"/><title>React App</title><script defer="defer" src="/static/js/main.b9a610a1.js"></script><link href="/static/css/main.3ff8c7be.css" rel="stylesheet"></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gidion | Embedded Systems Engineer</title>
+<meta name="description" content="Embedded systems engineer: firmware for microcontrollers and embedded Linux, test automation, and the software around the device. With live demos you can try.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gidion | Embedded Systems Engineer">
+<meta property="og:description" content="Firmware, test automation and the software around the device, with live demos you can try.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i="skip">Skip to content</a>
+<header class="top wrap">
+  <a class="brand" href="#main">Gidion</a>
+  <nav aria-label="Main">
+    <a href="#demos" data-i="navDemos">Demos</a>
+    <a href="#work" data-i="navWork">Work</a>
+    <a href="#skills" data-i="navSkills">Skills</a>
+    <a href="#contact" data-i="navContact">Contact</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
+    <button type="button" data-lang="id" aria-pressed="false" aria-label="Bahasa Indonesia">ID</button>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero wrap">
+  <h1 data-i="h1">I build embedded systems, from firmware to application software.</h1>
+  <div>
+    <p class="lead" data-i="lead">I'm Gidion, an embedded systems engineer. I write firmware for microcontrollers and embedded Linux, and I build the test automation and the applications around it.</p>
+    <p class="actions">
+      <a class="btn" href="mailto:gidionsiwi@gmail.com" data-i="email">Email me</a>
+      <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a>
+    </p>
+  </div>
+</section>
+
+<section id="demos" class="wrap">
+  <h2 data-i="demoH">Try it in your browser</h2>
+  <p class="sub" data-i="demoP">Real C code, compiled to WebAssembly. Nothing to install.</p>
+  <div id="cards" class="cards"></div>
+</section>
+
+<section id="work" class="wrap">
+  <h2 data-i="workH">Work projects</h2>
+  <p class="sub" data-i="workP">From the device to the system that manages it. Client and internal details are left out.</p>
+  <div id="catalog"></div>
+</section>
+
+<section id="skills" class="wrap">
+  <h2 data-i="skH">What I work with</h2>
+  <div class="tables">
+    <table>
+      <caption data-i="skHw">Processors</caption>
+      <tbody>
+        <tr><th scope="row">STM32MP1</th><td>Cortex-A7 + Cortex-M4</td></tr>
+        <tr><th scope="row">STM32L5</th><td>Cortex-M33, TrustZone</td></tr>
+        <tr><th scope="row">Nuvoton NUC975</th><td>ARM926EJ-S</td></tr>
+        <tr><th scope="row">ESP32</th><td>Wi-Fi, Bluetooth</td></tr>
+        <tr><th scope="row">RP2350</th><td>Cortex-M33 / RISC-V</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <caption data-i="skSw">Software</caption>
+      <tbody>
+        <tr><th scope="row" data-i="skOs">Operating systems</th><td>RTOS, Zephyr, Embedded Linux</td></tr>
+        <tr><th scope="row" data-i="skFw">Languages, device side</th><td>C, C++, Rust</td></tr>
+        <tr><th scope="row" data-i="skTl">Languages, tools and apps</th><td>Python, TypeScript, C#</td></tr>
+        <tr><th scope="row" data-i="skPr">Protocols</th><td>DLMS/COSEM, HDLC</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="contact" class="wrap contact">
+  <h2 data-i="ctH">Hiring for embedded work?</h2>
+  <p class="sub" data-i="ctP">I'm looking for my next role. Tell me about the device you're building.</p>
+  <p class="actions"><a class="btn" href="mailto:gidionsiwi@gmail.com">gidionsiwi@gmail.com</a>
+  <a class="btn ghost" href="https://www.linkedin.com/in/gidion-siwi/" rel="me noopener" target="_blank">LinkedIn</a></p>
+</section>
+</main>
+<script src="projects.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
