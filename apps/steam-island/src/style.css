@@ -63,3 +63,9 @@ nav a{color:var(--mute);text-decoration:none;font-size:.92rem;padding:.3rem .6re
 .station span{color:var(--mute);font-size:.74rem}
 .station.far{opacity:.55}
 a.station:hover{border-color:var(--accent)}a.station:hover span{color:var(--accent)}
+.loading{width:min(78vw,20rem);padding:.9rem 1.1rem 1.1rem}
+.loading p{margin:0 0 .6rem}
+.bar{height:.55rem;border-radius:1rem;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}
+/* Only the transform moves, so the bar keeps moving while the page is busy. */
+.bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transform-origin:left;transition:transform .45s ease-out}
+.bar.last i{transition:transform 1.6s ease-out}

@@ -3,6 +3,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, PointsMaterial, Shape, Vector3
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildCrossing, type Passing } from './crossing';
 import { addBridge } from './bridge';
 import { Island, TUNNEL, type IslandAssets } from './island';
@@ -18,8 +19,8 @@ export interface Scenery {
   sky: Group;          // stays where it is
   stations: Station[];
   update(time: number, dt: number, train: Passing): void;
-  /** 0 is day, 1 is night. */
-  setNight(k: number): void;
+  /** 0 is day, 1 is night. `lights`: whether the lamps take part. */
+  setNight(k: number, lights: boolean): void;
 }
 
 const STONE = 0xb3a691;
@@ -103,11 +104,12 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
   const clouds: { g: Group; far: number; y: number; angle: number; speed: number }[] = [];
   for (let i = 0; i < 12; i++) {
     const g = new Group(), blobs = 4 + Math.floor(random() * 3), away = i >= 8;
+    const shapes: BufferGeometry[] = [];
     for (let b = 0; b < blobs; b++) {
-      const m = add(puff, white, g, false), k = 1 + random() * 1.1;
-      m.scale.set(k * 1.25, k * 0.72, k);
-      m.position.set((b - (blobs - 1) / 2) * 1.5 + random() * 0.5, random() * 0.5, random() * 1.2 - 0.6);
+      const k = 1 + random() * 1.1;
+      shapes.push(puff.clone().scale(k * 1.25, k * 0.72, k).translate((b - (blobs - 1) / 2) * 1.5 + random() * 0.5, random() * 0.5, random() * 1.2 - 0.6));
     }
+    add(mergeGeometries(shapes), white, g, false);
     g.scale.setScalar(away ? 2.6 : 1.5);
     sky.add(g);
     clouds.push({
@@ -139,8 +141,8 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
       }
       for (const d of drifters) d.g.position.y = d.y + 0.35 * Math.sin(time * 0.6 + d.phase);
     },
-    setNight(k) {
-      stations.setNight(k);
+    setNight(k, lights) {
+      stations.setNight(k, lights);
       starMaterial.opacity = k;
       stars.visible = k > 0.01;
       white.color.setScalar(1 - 0.35 * k);

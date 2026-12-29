@@ -2,6 +2,7 @@
 import { DoubleSide, Mesh, MeshStandardMaterial, Raycaster, SRGBColorSpace, TextureLoader, Vector2, Vector3, type BufferGeometry, type Group, type Texture } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { track } from './progress';
 
 // Places on the island, as angles of the model (degrees, counter-clockwise from +x, seen from above).
 export const TUNNEL = { from: 123.5, to: 151 };   // the track is under rock between these; the rock is hollow only from 137 on
@@ -18,11 +19,12 @@ export interface IslandAssets { model: Group; tree: Group; colour: Texture; norm
 export async function loadIsland(): Promise<IslandAssets> {
   const draco = new DRACOLoader().setDecoderPath('draco/'), gltf = new GLTFLoader().setDRACOLoader(draco), pictures = new TextureLoader();
   const [colour, normal, file, tree] = await Promise.all([
-    pictures.loadAsync(smallScreen() ? 'models/island-color-2k.webp' : 'models/island-color.webp'), pictures.loadAsync('models/island-normal.webp'),
-    gltf.loadAsync('models/island.glb'), gltf.loadAsync('models/tree.glb')
+    smallScreen() ? track('island-color', 560, () => pictures.loadAsync('models/island-color-2k.webp')) : track('island-color', 1310, () => pictures.loadAsync('models/island-color.webp')),
+    track('island-normal', 100, () => pictures.loadAsync('models/island-normal.webp')),
+    track('island', 1110, arrived => gltf.loadAsync('models/island.glb', arrived)), track('tree', 260, arrived => gltf.loadAsync('models/tree.glb', arrived))
   ]);
   draco.dispose();
-  for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = 16; }   // glTF texture coordinates start at the top
+  for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = smallScreen() ? 4 : 16; }   // glTF texture coordinates start at the top
   colour.colorSpace = SRGBColorSpace;
   return { model: file.scene, tree: tree.scene, colour, normal };
 }
