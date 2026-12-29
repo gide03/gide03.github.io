@@ -10,6 +10,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/island.ts` | Loads the island, its big tree and their pictures, puts the tree in its place (`TREE`), and finds the height of the ground at a point |
 | `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
 | `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters |
+| `src/bridge.ts` | Loads the wooden bridge over the pond |
 | `src/ropebridge.ts` | The small rope bridge from the garden to the foot of the big tree |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
@@ -81,6 +82,8 @@ The colour map of the source is 1024 pixels. It goes through the same two tools 
 blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-full.glb
 blender -b --factory-startup -P tools/cut-station.py -- island-full.glb public/models/island.glb      # always after build-island.py
 blender -b --factory-startup -P tools/fix-bridge.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
+blender -b --factory-startup -P tools/cut-bridge.py -- public/models/island.glb public/models/island-color.webp public/models/island.glb  # after fix-bridge.py
+blender -b --factory-startup -P tools/build-bridge.py -- public/models/bridge.glb
 blender -b --factory-startup -P tools/cut-crossing.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
 blender -b --factory-startup -P tools/cut-tree.py -- public/models/island.glb public/models/island-color-2k.webp public/models/island.glb public/models/tree.glb  # last, and once
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
@@ -92,6 +95,9 @@ the ground with grass. The three models below stand there. Names after the files
 
 `tools/fix-bridge.py` joins the wooden bridge to the land. In the source its ends hang in the air. The script lowers the bridge, shortens its posts
 and slopes the ground up to the deck. It stops without writing when the bridge is joined already.
+
+`tools/build-bridge.py` makes the wooden bridge that the page shows, `bridge.glb`: each timber is a solid of its own, and the script draws the wood grain. The bridge of
+the source was blurred. `tools/cut-bridge.py` takes it out of `island.glb` and closes the ground. It stops without writing when the bridge is gone already.
 
 `tools/cut-crossing.py` takes the old level crossing out: its post, cross and barrier were melted into one lump. `src/crossing.ts` builds the new one.
 
@@ -116,7 +122,7 @@ and joins all other meshes that share a material. Materials named `lamp_warm` li
 sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
 ```
 
-Everything in `public/models/` is 10.2 MB. A visitor downloads 9.2 MB of it, a phone 7.4 MB.
+Everything in `public/models/` is 10.5 MB. A visitor downloads 9.4 MB of it, a phone 7.6 MB.
 
 ## What to change where
 
