@@ -1,5 +1,5 @@
 // The three stations of the island. Each stands for one kind of project in the portfolio and has a name board and a model of its own with parts that move:
-// Robotics a robot arm and a dish, Metering an electricity meter that counts, a meter disc and a flow meter, Personal Blog a quill in an ink pot.
+// Robotics a robot arm and a dish, Metering an electricity meter that counts, a meter disc and a flow meter. Nothing moves at Personal Blog.
 // The models come from the .sculta scripts in tools/. Angles are the island model's (degrees, counter-clockwise from +x, seen from above).
 import {
   BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, Vector3,
@@ -104,7 +104,7 @@ export function buildStations(group: Group, track: Track, island: Island, models
     lamps.push(lamp);
   }
 
-  const glow = new Set<MeshStandardMaterial>();
+  const glow = new Map<MeshStandardMaterial, number>();    // materials of lamps, and how bright each is by day
   /** Puts the model of a station beside the track. `names` are its nodes that move; `lights` are places of lamps for the night, in the frame of the model. */
   const install = (id: StationId, names: string[], lights: [number, number, number][]) => {
     const model = models[id], g = new Group(), s = track.atModel(PLACES.find(p => p.id === id)!.model);
@@ -122,7 +122,8 @@ export function buildStations(group: Group, track: Track, island: Island, models
     model.traverse(o => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = o.receiveShadow = true;
-      if (o.material.name === 'lamp_warm') glow.add(o.material);    // lamps, lanterns, windows
+      if (o.material.name === 'lamp_warm') glow.set(o.material, 0.25);
+      if (o.material.name === 'lamp_amber') glow.set(o.material, 0.8);    // the lantern in the garden burns by day too
     });
     for (const at of lights) {
       const lamp = new PointLight(0xffc56b, 0, 7, 1.5);
@@ -178,11 +179,8 @@ export function buildStations(group: Group, track: Track, island: Island, models
     });
   }
 
-  // Personal Blog. The quill in the ink pot sways in the wind.
-  {
-    const [quill] = install('blog', ['quill'], [[2.4, 2.0, 0], [-3.7, 1.6, 3.9]]);
-    moves.push(time => { quill.rotation.x = 0.07 * Math.sin(time * 1.1) + 0.03 * Math.sin(time * 2.7); });
-  }
+  // Personal Blog. The lamps are in the pergola and in the lantern beside the garden bench.
+  install('blog', [], [[2.4, 2.0, 0], [-5.03, 1.6, 3.2]]);
 
   return {
     list,
@@ -191,7 +189,7 @@ export function buildStations(group: Group, track: Track, island: Island, models
     setNight(k: number) {
       for (const m of lit) m.emissiveIntensity = 0.85 * k;
       for (const l of lamps) l.intensity = 14 * k;
-      for (const m of glow) m.emissiveIntensity = 0.25 + 1.75 * k;
+      for (const [m, day] of glow) m.emissiveIntensity = day + (2 - day) * k;
     }
   };
 }

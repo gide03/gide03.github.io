@@ -17,6 +17,13 @@ REGIONS = {
     'metering': [(266.5, 292.8, 1.28, 3.6), (263.7, 300.0, -3.75, -1.28)],
     'blog': [(7.0, 41.5, 1.28, 3.9), (5.0, 43.0, 0.9, 6.0, 0.36, 9.0), (3.0, 17.5, -5.6, -1.28, 0.17, 3.6)]
 }
+# Round things in the garden: angle, sideways, radius, and the height from where they go. A region would slice through them.
+# With a height below the grass the ground goes too and is made new, because the foot of the old thing is melted into it.
+ROUND = {'blog': [
+    (6.24, -5.83, 1.05, -0.2), (0.92, -5.26, 0.55, -0.2), (8.37, -5.09, 0.5, -0.2), (4.5, -5.0, 0.5, -0.2),             # the bushes and the lamp
+    (356.0, -5.1, 0.85, 0.15), (353.4, -4.65, 0.85, 0.15), (351.4, -4.2, 1.05, 0.15), (353.5, -5.65, 0.75, 0.15), (351.0, -5.1, 0.75, 0.15),   # the planter
+    (11.8, -1.95, 0.8, -0.2)                                                                                             # the ink pot
+]}
 BOULDER = (153.0, 157.3)                      # the slab is pressed down between these angles
 GRASS, SLAB = 0.14, 0.55                      # the grass is lower than this; the old slab is lower than this
 LAWN = (174.5, 2.6)                           # angle and side of a spot of plain grass: the new ground takes its colour
@@ -51,13 +58,17 @@ spot = Vector((r * math.cos(t), r * math.sin(t), 0))
 lawn = min((f for f in bm.faces if f.normal.z > 0.9 and all(-0.2 < v.co.z < GRASS for v in f.verts)), key=lambda f: (f.calc_center_median() - spot).length)
 green = sum((l[uv].uv for l in lawn.loops), Vector((0, 0))) / len(lawn.loops)
 
+def at(angle, side):
+    t = math.radians(angle)
+    return Vector((math.cos(t), math.sin(t))) * (track_radius(t) + side)
+rounds = [(at(a, s), r, low) for n in names or REGIONS for a, s, r, low in ROUND.get(n, [])]
 def old(f):
     top, middle = max(v.co.z for v in f.verts), f.calc_center_median()
     a, s = place(middle)
     for a0, a1, s0, s1, *heights in regions:
         low, high = heights or (0.3 if s > 3.2 else GRASS, 99)    # the stones of the rim begin at 3.2 and are lower than the old platforms
         if a0 < a < a1 and s0 < s < s1 and top >= low and -0.3 < middle.z < high: return True
-    return False
+    return s < -1.28 and -0.3 < middle.z < 2.75 and any(top >= low and (middle.to_2d() - c).length < r for c, r, low in rounds)
 kill = [f for f in bm.faces if old(f)]
 open_before = {e for e in bm.edges if e.is_boundary}
 bmesh.ops.delete(bm, geom=kill, context='FACES')

@@ -1,9 +1,9 @@
 # The blog station in the garden by the bridge: a pergola with a writer's desk, a board with posts and a letter box, between two flower beds;
-# on the inner side of the track a bench in the shape of an open book, an ink pot with a quill, and a lantern.
+# on the inner side of the track a garden bench, a wooden lamp post with a lantern, a bush and a planter.
 # Makes public/models/blog-station.glb. Run: sculta eval --strict --scene --out blog-station.glb blog-station.sculta
 #
 # Units, origin and axes are those of robot-station.sculta: the origin is on the centre line of the track, x points away from the island centre,
-# z is up, the train runs towards -y. Node the page moves: "quill" sways around x.
+# z is up, the train runs towards -y.
 smooth(38)
 
 R = 15.2                      # radius of the track
@@ -31,7 +31,6 @@ def leaf1(m) = m | mat("leaf", color=(0.36, 0.55, 0.20), roughness=0.85)
 def leaf2(m) = m | mat("leaf_light", color=(0.51, 0.68, 0.27), roughness=0.85)
 def leaf3(m) = m | mat("leaf_dark", color=(0.22, 0.40, 0.17), roughness=0.9)
 def paper(m) = m | mat("paper", color=(0.95, 0.92, 0.83), roughness=0.9)
-def ink(m) = m | mat("ink", color=(0.12, 0.15, 0.24), roughness=0.5)
 def grey(m) = m | mat("print_grey", color=(0.52, 0.53, 0.55), roughness=0.9)
 def green(m) = m | mat("blog_green", color=(0.17, 0.48, 0.31), roughness=0.55)
 def red(m) = m | mat("post_red", color=(0.80, 0.15, 0.13), roughness=0.45)
@@ -43,6 +42,16 @@ def gold(m) = m | mat("gold", color=(0.92, 0.70, 0.22), roughness=0.5)
 def dark(m) = m | mat("dark", color=(0.13, 0.14, 0.16), metallic=0.2, roughness=0.55)
 def metal(m) = m | mat("metal", color=(0.42, 0.43, 0.45), metallic=0.45, roughness=0.5)
 def warm(m) = m | mat("lamp_warm", color=(1.0, 0.92, 0.75), roughness=0.4, emissive=(1.0, 0.82, 0.52), emissive_strength=1.0)
+def oak(m) = m | mat("bench_oak", color=(0.66, 0.40, 0.19), roughness=0.75)
+def oak2(m) = m | mat("bench_oak_light", color=(0.74, 0.47, 0.23), roughness=0.75)
+def oak3(m) = m | mat("bench_oak_dark", color=(0.44, 0.26, 0.13), roughness=0.8)
+def cedar(m) = m | mat("planter_cedar", color=(0.58, 0.31, 0.19), roughness=0.85)
+def amber(m) = m | mat("lamp_amber", color=(1.0, 0.74, 0.30), roughness=0.35, emissive=(1.0, 0.58, 0.16), emissive_strength=1.0)
+def bush1(m) = m | mat("bush_green", color=(0.16, 0.40, 0.17), roughness=0.85)
+def bush2(m) = m | mat("bush_leaf", color=(0.24, 0.51, 0.21), roughness=0.85)
+def orange2(m) = m | mat("petal_orange", color=(0.95, 0.50, 0.20), roughness=0.8)
+def peach(m) = m | mat("petal_peach", color=(0.97, 0.70, 0.46), roughness=0.8)
+def yellow(m) = m | mat("petal_yellow", color=(0.98, 0.84, 0.45), roughness=0.8)
 def painted(m, low) = m | vcolor(low=(low, low, low + 0.02), high=(1, 1, 1), axis=z, ao=0.25)
 
 # ==== 1. the deck ====
@@ -194,41 +203,66 @@ def strandleaves(x, y, l) = [_leaf | rot(-45 - 20*rand(i, 23), 0, 137*i) | move(
 vine_leaves = leaf1(per(vineleaves(-0.80, -1.85) + strandleaves(-0.95, -1.35, 0.42) + strandleaves(0.98, 1.0, 0.45))) | group("climbers")
 vine_leaves_light = leaf2(per(vineleaves(0.80, 1.85) + strandleaves(0.98, -1.15, 0.50) + strandleaves(-0.98, 1.35, 0.55))) | group("climbers")
 
-# ==== 6. the book bench ==== One half of the open book is the seat, the other the back. It looks at the track.
-def book(m) = m | rot(0, 0, -20) | move(px(-3.25, -11.5), py(-3.25, -11.5), GI)
-def back(m) = m | rot(0, -14, 0) | move(-0.42, 0, 0.36)
-bench_cover = green(book([box(0.96, 1.62, 0.055, at=(0.07, 0, 0.33)) | bevel(all, 0.015), back(box(0.055, 1.62, 0.98, at=(-0.03, 0, 0.46)) | bevel(all, 0.015)), cyl(0.062, 1.62, segs=16, axis=y, at=(-0.43, 0, 0.36))])) | group("book")
-bench_pages = painted(paper(book([box(0.85, 1.50, 0.12, at=(0.05, 0, 0.415)) | bevel(outer_rim, 0.02), back(box(0.11, 1.50, 0.86, at=(0.055, 0, 0.47)) | bevel(outer_rim, 0.02))])), 0.85) | group("book")
-bench_edges = grey(book([box(0.856, 1.506, 0.006, at=(0.05, 0, 0.385 + 0.022*i)) for i in range(4)])) | group("book")
-bench_print = grey(book([box(0.028, 0.58 - 0.12*((i*5) % 3), 0.006, at=(-0.24 + 0.085*i, -0.36 - 0.06*((i*5) % 3), 0.477)) for i in range(8)] + [box(0.028, 0.58 - 0.12*((i*7) % 3), 0.006, at=(-0.24 + 0.085*i, 0.36 - 0.06*((i*7) % 3), 0.477)) for i in range(8)] + [back(box(0.006, 0.58 - 0.14*((i*4) % 3), 0.028, at=(0.112, -0.36 - 0.07*((i*4) % 3), 0.78 - 0.082*i)) ) for i in range(7)] + [back(box(0.006, 0.58, 0.028, at=(0.112, 0.36, 0.34 - 0.08*i))) for i in range(3)])) | group("book")
-bench_picture = blue(book([back(box(0.006, 0.58, 0.36, at=(0.112, 0.36, 0.61)))])) | group("book")
-bench_hills = leaf2(book([back(facing([(-0.29, -0.18), (0.29, -0.18), (0.29, -0.06), (0.14, 0.05), (0.02, -0.05), (-0.12, 0.09), (-0.29, -0.04)], 0.010) | move(0.113, 0.36, 0.61))])) | group("book")
-bench_sun = gold(book([back(cyl(0.045, 0.012, segs=16, axis=x) | move(0.113, 0.52, 0.71))])) | group("book")
-bench_ribbon = red(book([box(0.90, 0.07, 0.008, at=(0.07, 0.0, 0.479)), box(0.012, 0.07, 0.26, at=(0.525, 0, 0.36)), back(box(0.008, 0.07, 0.86, at=(0.114, 0, 0.47)))])) | group("book")
-# Its feet are closed books that lie flat.
-def lying(y, z, w, h) = box(0.72, w, h, at=(0.05, y, z)) | bevel(all, 0.012)
-bench_feet_a = blue(book([lying(-0.52, 0.225, 0.34, 0.15), lying(0.52, 0.065, 0.38, 0.17)])) | group("book")
-bench_feet_b = orange(book([lying(-0.52, 0.065, 0.38, 0.17), lying(0.52, 0.225, 0.34, 0.15)])) | group("book")
-bench_feet_pages = paper(book([box(0.74, w - 0.07, 0.10, at=(0.075, y, z)) for (y, z, w) in [(-0.52, 0.225, 0.34), (0.52, 0.065, 0.38), (-0.52, 0.065, 0.38), (0.52, 0.225, 0.34)]])) | group("book")
+# ==== 6. the garden bench ==== It stands where the bench of the island model stood and looks along the path, x is its front.
+def bench(m) = m | rot(0, 0, -81) | move(-4.08, -2.78, GI)
+def back(m) = m | rot(0, -15, 0) | move(-0.26, 0, 0.44)
+# The back: five boards between two stiles.
+bench_stiles = painted(oak3(bench([back(box(0.075, 0.085, 0.70, at=(0, y*0.80, 0.30)) | bevel(all, 0.014)) for y in [-1, 1]])), 0.8) | group("bench")
+bench_back = oak(bench([back(box(0.045, 1.53, 0.108, at=(0.006, 0, z)) | bevel(all, 0.013)) for z in [0.085, 0.325, 0.565]])) | group("bench")
+bench_back_light = oak2(bench([back(box(0.045, 1.53, 0.108, at=(0.006, 0, z)) | bevel(all, 0.013)) for z in [0.205, 0.445]])) | group("bench")
+# The seat: five boards on a frame, on four square legs.
+bench_seat = oak2(bench([box(0.108, 1.74, 0.05, at=(-0.21 + 0.120*i, 0, 0.435)) | bevel(all, 0.014) for i in [0, 2, 4]])) | group("bench")
+bench_seat_dark = oak(bench([box(0.108, 1.74, 0.05, at=(-0.21 + 0.120*i, 0, 0.435)) | bevel(all, 0.014) for i in [1, 3]])) | group("bench")
+bench_frame = painted(oak3(bench([box(0.05, 1.50, 0.09, at=(x, 0, 0.365)) for x in [-0.22, 0.245]] + [box(0.46, 0.05, 0.09, at=(0.01, y*0.76, 0.365)) for y in [-1, 1]] + [box(0.10, 0.10, 0.50, at=(x, y*0.76, 0.17)) | bevel(vertical, 0.014) for (x, y) in [(-0.225, -1), (-0.225, 1), (0.245, -1), (0.245, 1)]])), 0.75) | group("bench")
 
-# ==== 7. the ink pot ==== Not turned with the track, so the quill sways around the page's x axis.
-IX = px(-1.95, -13.2)
-IY = py(-1.95, -13.2)
-def pot(m) = m | move(IX, IY, GI)
-_glass = extrude2d([(-0.27, -0.27), (0.27, -0.27), (0.27, 0.27), (-0.27, 0.27)], 0.02, 0.36) | bevel(vertical, 0.07, segs=3) | bevel(top_rim, 0.06, segs=2)
-pot_glass = ink(pot([_glass, revolve([(0, 0.34), (0.15, 0.34), (0.15, 0.42), (0.19, 0.43), (0.19, 0.48), (0.12, 0.48), (0.12, 0.44), (0, 0.44)], segs=24)])) | group("ink")
-pot_label = paper(pot([box(0.548, 0.30, 0.17, at=(0, 0, 0.18)), box(0.30, 0.548, 0.17, at=(0, 0, 0.18))])) | group("ink")
-pot_print = green(pot([box(0.556, 0.18, 0.022, at=(0, 0, 0.21)), box(0.556, 0.12, 0.016, at=(0, 0, 0.16)), box(0.18, 0.556, 0.022, at=(0, 0, 0.21)), box(0.12, 0.556, 0.016, at=(0, 0, 0.16))])) | group("ink")
-pot_base = wood3(pot(box(0.74, 0.74, 0.06, at=(0, 0, 0.0)) | bevel(top_rim, 0.015))) | group("ink")
-def quill(m) = m | rot(-16, 0, 0) | move(IX, IY + 0.02, GI + 0.40)
-_vane = facing([(0, 0.30), (0.10, 0.40), (0.15, 0.58), (0.15, 0.80), (0.10, 1.00), (0.0, 1.20), (-0.05, 1.00), (-0.09, 0.80), (-0.05, 0.74), (-0.10, 0.62), (-0.08, 0.42)], 0.016) | bevel(sharp, 0.004)
-quill_vane = white(quill(_vane)) | group("quill", pivot=(IX, IY + 0.02, GI + 0.40))
-quill_tip = green(quill(facing([(0.115, 0.95), (0.10, 1.00), (0.0, 1.205), (-0.055, 1.00), (-0.06, 0.96), (0.02, 1.02)], 0.020))) | group("quill")
-quill_shaft = gold(quill(tube([(0, 0, -0.06), (0, 0, 0.35), (0, 0.004, 0.80), (0, 0, 1.12)], r=0.012))) | group("quill")
+# ==== 7. the lamp post ==== A turned wooden post with a thicker foot. The lantern hangs from its arm beside the bench.
+def lamp(m) = m | rot(0, 0, -53) | move(-5.43, -2.67, GI)
+lamp_post = painted(oak(lamp([revolve([(0, 0.50), (0.088, 0.50), (0.080, 0.90), (0.068, 2.20), (0.085, 2.21), (0.085, 2.27), (0.055, 2.32), (0, 2.335)], segs=16), box(0.74, 0.075, 0.085, at=(0.38, 0, 2.12)) | bevel(all, 0.014), box(0.44, 0.055, 0.065) | rot(0, -45, 0) | move(0.20, 0, 1.94)])), 0.85) | group("lamp")
+lamp_foot = painted(oak3(lamp(revolve([(0, -0.08), (0.150, -0.08), (0.150, 0.05), (0.128, 0.09), (0.116, 0.58), (0.128, 0.60), (0.128, 0.66), (0.090, 0.70), (0, 0.70)], segs=16))), 0.75) | group("lamp")
+def head(m) = lamp(m | move(0.66, 0, 0))
+lamp_glass = amber(head(revolve([(0, 1.44), (0.110, 1.44), (0.145, 1.49), (0.150, 1.62), (0.145, 1.75), (0.110, 1.80), (0, 1.80)], segs=20))) | group("lamp")
+lamp_caps = oak3(head([revolve([(0, 1.375), (0.075, 1.375), (0.125, 1.405), (0.125, 1.45), (0, 1.45)], segs=20), revolve([(0, 1.79), (0.170, 1.79), (0.170, 1.82), (0.105, 1.88), (0.045, 1.91), (0.045, 1.94), (0, 1.94)], segs=20)])) | group("lamp")
+lamp_wires = dark(head([tube([(0.105*cos(pi*i/2 + 0.7), 0.105*sin(pi*i/2 + 0.7), 1.44), (0.163*cos(pi*i/2 + 0.7), 0.163*sin(pi*i/2 + 0.7), 1.50), (0.163*cos(pi*i/2 + 0.7), 0.163*sin(pi*i/2 + 0.7), 1.80)], r=0.009) for i in range(4)] + [cyl(0.011, 0.16, segs=8, at=(0, 0, 2.01))])) | group("lamp")
 
-# ==== 8. the lantern ====
-def lantern(m) = m | rot(0, 0, -20) | move(px(-4.15, -15.8), py(-4.15, -15.8), GI)
-lantern_post = painted(green(lantern([revolve([(0, -0.05), (0.15, -0.05), (0.15, 0.06), (0.11, 0.10), (0.07, 0.22), (0.045, 0.30), (0.04, 1.30), (0.055, 1.31), (0.055, 1.36), (0.036, 1.37), (0.034, 2.05), (0.05, 2.06), (0.05, 2.11), (0, 2.16)], segs=16), tube(bezier([(0, 0, 1.78), (0.16, 0, 2.02), (0.42, 0, 2.08), (0.46, 0, 1.90)], segs=14), r=0.020)])), 0.75) | group("lantern")
-_cage = [box(0.018, 0.018, 0.26, at=(0.46 + x*0.085, y*0.085, 1.61)) for (x, y) in [(-1,-1), (-1,1), (1,-1), (1,1)]]
-lantern_cage = dark(lantern(_cage + [box(0.22, 0.22, 0.03, at=(0.46, 0, 1.475)), cone(0.165, 0.035, 0.11, segs=4) | rot(0, 0, 45) | move(0.46, 0, 1.79), cyl(0.012, 0.10, segs=8, at=(0.46, 0, 1.88))])) | group("lantern")
-lantern_light = warm(lantern(box(0.14, 0.14, 0.235, at=(0.46, 0, 1.60)))) | group("lantern")
+# ==== 8. the bush and the planter ==== In the places of those of the island model.
+def dome(m) = m | scale(1, 0.95, 0.86) | move(-6.32, -2.86, 0.22)
+bush = bush1(dome(icosphere(0.74, subdiv=2))) | flat() | group("garden")
+# Written out without the macros above: a script may call macros 2048 times.
+bush_leaves = bush2(dome([_leaf | rot(asin((0.9965 - 0.007*i))*35 + 30*rand(i, 70) - 25, 0, 2.4*i*180/pi - 90) | move(0.715*sqrt(1 - (0.9965 - 0.007*i)*(0.9965 - 0.007*i))*cos(2.4*i), 0.715*sqrt(1 - (0.9965 - 0.007*i)*(0.9965 - 0.007*i))*sin(2.4*i), 0.715*(0.9965 - 0.007*i)) for i in range(150)])) | group("garden")
+# A full flower: two rings of petals around a heart.
+_rose = [icosphere(0.040, subdiv=1) | scale(1.2, 0.95, 0.42) | rot(0, -18, 0) | move(0.052, 0, 0) | rot(0, 0, 60*i) for i in range(6)] + [icosphere(0.032, subdiv=1) | scale(1.1, 0.95, 0.5) | rot(0, -48, 0) | move(0.027, 0, 0.024) | rot(0, 0, 72*i + 30) for i in range(5)]
+_rose_heart = icosphere(0.020, subdiv=1) | move(0, 0, 0.034)
+_ro = orange2(_rose)
+_rp = peach(_rose)
+_ry = yellow(_rose)
+_rh = gold(_rose_heart)
+_bush_at = [(-6.12, -3.42, 0.60), (-5.78, -3.10, 0.52), (-6.05, -2.90, 0.83), (-6.60, -3.32, 0.62), (-5.80, -2.62, 0.62), (-6.55, -2.60, 0.80)]
+_bush_rot = [(42, 0, 20), (42, 0, 65), (18, 0, 80), (46, 0, -30), (38, 0, 110), (22, 0, 220)]
+_bush_scale = [(1.1, 1.1, 1.1), (1.0, 1.0, 1.0), (1.1, 1.1, 1.1), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (1.1, 1.1, 1.1)]
+inst(_ry, at=_bush_at, rot=_bush_rot, scale=_bush_scale, group="garden/flowers", name="bushflower")
+inst(_rh, at=_bush_at, rot=_bush_rot, scale=_bush_scale, group="garden/flowers", name="bushheart")
+
+# The planter: x along its long side, away from the bush.
+def planter(m) = m | rot(0, 0, -63) | move(-6.07, -5.38, GI)
+planter_boards = painted(cedar(planter([box(2.10, 0.07, 0.17, at=(0, y*0.52, z)) | bevel(all, 0.012) for (y, z) in [(-1, 0.05), (-1, 0.235), (1, 0.05), (1, 0.235)]] + [box(0.07, 0.98, 0.17, at=(x*1.02, 0, z)) | bevel(all, 0.012) for (x, z) in [(-1, 0.05), (-1, 0.235), (1, 0.05), (1, 0.235)]])), 0.8) | group("garden")
+planter_corners = oak3(planter([box(0.11, 0.11, 0.42, at=(x*1.02, y*0.52, 0.15)) | bevel(top_rim, 0.014) for (x, y) in [(-1,-1), (-1,1), (1,-1), (1,1)]])) | group("garden")
+planter_soil = soil(planter(box(2.0, 1.0, 0.24, at=(0, 0, 0.13)))) | group("garden")
+planter_bushes = leaf3(planter([icosphere(0.30, subdiv=1) | move(x, y, 0.40) for (x, y) in [(-0.64, 0.10), (-0.20, -0.12), (0.24, 0.12), (0.66, -0.08)]])) | flat() | group("garden")
+planter_white = white(planter([icosphere(0.17, subdiv=2) | move(-0.62, -0.42, 0.36), icosphere(0.14, subdiv=2) | move(0.02, -0.48, 0.32)])) | group("garden")
+def garden(x, y, z) = (-6.07 + x*cos(63*pi/180) + y*sin(63*pi/180), -5.38 - x*sin(63*pi/180) + y*cos(63*pi/180), z)
+_same = (1.02, 1.02, 1.02)
+inst(_l1, at=[garden(-0.64, 0.10, 0.40), garden(0.24, 0.12, 0.40), garden(-0.20, -0.12, 0.40), garden(0.66, -0.08, 0.40)], rot=[(0, 0, 20), (0, 0, 160), (0, 0, 250), (0, 0, 310)], scale=[_same, _same, _same, _same], group="garden/leaves", name="gardenleaf")
+inst(_l2, at=[garden(-0.20, -0.12, 0.40), garden(0.66, -0.08, 0.40)], rot=[(0, 0, 100), (0, 0, 30)], scale=[_same, _same], group="garden/leaves", name="gardenleaflight")
+_w1 = white(blooms(_flower, 30))
+inst(_w1, at=[garden(-0.62, -0.42, 0.36), garden(0.02, -0.48, 0.32)], rot=[(0, 0, 0), (0, 0, 50)], scale=[(0.51, 0.51, 0.51), (0.42, 0.42, 0.42)], group="garden/flowers", name="gardenwhite")
+_oa = [garden(-0.78, 0.18, 0.72), garden(-0.12, -0.02, 0.76), garden(0.34, 0.24, 0.72), garden(0.86, -0.02, 0.66)]
+_pa = [garden(-0.50, 0.02, 0.76), garden(0.18, 0.02, 0.73), garden(0.62, 0.06, 0.75), garden(-0.30, -0.30, 0.64)]
+_ya = [garden(-0.40, 0.30, 0.60), garden(0.02, 0.22, 0.62), garden(0.56, -0.28, 0.66), garden(0.44, 0.36, 0.56)]
+_or = [(8, -14, 0), (6, 8, 40), (-18, 10, 80), (0, 24, 0)]
+_pr = [(-4, 8, 20), (0, -8, 60), (-10, 0, 10), (26, 0, 0)]
+_yr = [(-30, 0, 15), (-20, 0, 50), (28, 0, 20), (-34, 0, 0)]
+_big = [(1.25, 1.25, 1.25), (1.1, 1.1, 1.1), (1.2, 1.2, 1.2), (1.1, 1.1, 1.1)]
+inst(_ro, at=_oa, rot=_or, scale=_big, group="garden/flowers", name="gardenorange")
+inst(_rp, at=_pa, rot=_pr, scale=_big, group="garden/flowers", name="gardenpeach")
+inst(_ry, at=_ya, rot=_yr, scale=_big, group="garden/flowers", name="gardenyellow")
+inst(_rh, at=_oa + _pa + _ya, rot=_or + _pr + _yr, scale=_big + _big + _big, group="garden/flowers", name="gardenheart")

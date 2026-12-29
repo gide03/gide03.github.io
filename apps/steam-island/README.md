@@ -9,7 +9,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/track.ts` | The track: one closed loop along the track bed of the island model, the point and direction at any distance along it, and `sweep`, which pulls a cross-section along it (ballast, rails, tunnel lining) |
 | `src/island.ts` | Loads the island model and its pictures, and finds the height of the ground at a point |
 | `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
-| `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters, quill |
+| `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, and the three views (island, follow, cab) |
@@ -93,19 +93,19 @@ and slopes the ground up to the deck. It stops without writing when the bridge i
 
 Each station is a script for [Sculta](https://github.com/wrong-nebula/sculta). The models have no textures; colours are in the materials and the corners.
 The origin of each is the middle of the track, and its platforms follow the curve of the track. The page moves the nodes named here
-and joins all other meshes that share a material. Materials named `lamp_warm` light up at night.
+and joins all other meshes that share a material. Materials named `lamp_warm` light up at night; `lamp_amber` also burns by day.
 
 | Script | Model | What stands there | Nodes that move |
 |---|---|---|---|
 | `robot-station.sculta` | `robot-station.glb` | Solar shelter, control tower, robot arm | `dish` and `turn` around y; `upper`, `fore` and `hand` around z |
 | `metering-station.sculta` | `metering-station.glb` | Smart meter, old meter with a disc, meter house, power pole, shelter, water tower with a flow meter | `disc` around y, `needle` around x. The page lays the counting display on `lcd`; the material `pulse_red` flashes |
-| `blog-station.sculta` | `blog-station.glb` | Pergola with a writer's desk, board with posts, letter box, flower beds, a bench like an open book, ink pot | `quill` around x |
+| `blog-station.sculta` | `blog-station.glb` | Pergola with a writer's desk, board with posts, letter box, flower beds, a garden bench, lamp post, bush, planter | none |
 
 ```
 sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
 ```
 
-Everything in `public/models/` is 9.6 MB. A visitor downloads 8.5 MB of it, a phone 6.7 MB.
+Everything in `public/models/` is 10.2 MB. A visitor downloads 9.1 MB of it, a phone 7.3 MB.
 
 ## What to change where
 
