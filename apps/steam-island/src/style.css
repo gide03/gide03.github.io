@@ -1,5 +1,6 @@
 :root{--ink:#14202b;--mute:#3d4b57;--line:#c6cfd6;--card:#fff;--accent:#1b569f}
-@media (prefers-color-scheme:dark){:root{--ink:#e6ecf0;--mute:#b3c0cb;--line:#33424f;--card:#18232c;--accent:#7fb2ee}}
+/* The colours of the page follow the sky, not the system. */
+.is-night{--ink:#e6ecf0;--mute:#b3c0cb;--line:#33424f;--card:#18232c;--accent:#7fb2ee;color-scheme:dark}
 *{box-sizing:border-box}
 /* The page never scrolls: a drag turns the island. */
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -9,7 +10,7 @@ h1,p{margin:0}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
-.app{position:fixed;inset:0;height:100dvh}
+.app{position:fixed;inset:0;height:100dvh;color:var(--ink)}
 /* The sky is two pictures behind a see-through canvas; night fades in over day. */
 .sky{position:absolute;inset:0}
 .sky.day{background:linear-gradient(#5aa9e6 0%,#a9d8f5 55%,#f3e9d2 100%)}
@@ -39,6 +40,21 @@ nav a{color:var(--mute);text-decoration:none;font-size:.92rem;padding:.3rem .6re
 .slider{display:flex;align-items:center;gap:.6rem;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 .8rem;min-height:2.4rem;font-size:.9rem}
 .slider input{width:min(38vw,11rem);accent-color:var(--accent)}
 .slider output{min-width:4.6rem;text-align:right;font-variant-numeric:tabular-nums}
+
+/* The tour: one card for each station. */
+.card{width:min(100%,27rem);display:grid;gap:.7rem;padding:.8rem 1rem 1rem;background:color-mix(in srgb,var(--card) 94%,transparent);border:1px solid var(--line);border-radius:10px}
+.card h2{margin:0;font-size:1.25rem;line-height:1.3;display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .6rem}
+.card p{color:var(--mute);font-size:.95rem;line-height:1.45;margin-top:.2rem;min-height:4.35em}
+.badge{font-size:.78rem;font-weight:600;padding:.1rem .5rem;border-radius:4px;background:#ffd98a;color:#4a3200}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;font-size:.78rem;color:var(--mute)}
+.steps li{border-top:3px solid var(--line);padding-top:.25rem}
+.steps [aria-current]{border-color:var(--accent);color:var(--ink);font-weight:700}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.touring .stations{display:none}   /* the card names the station */
+.btn{flex:1 1 auto;display:grid;place-items:center;min-height:2.9rem;padding:.4rem .9rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-weight:600;font-size:.98rem;text-decoration:none;white-space:nowrap}
+.btn.main{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.btn:disabled{opacity:.6;cursor:default}
+@media (max-height:480px){.card p{min-height:0}.steps{display:none}}
 
 /* Station names: the world moves each one over its station. */
 .stations{position:absolute;inset:0;pointer-events:none;overflow:hidden}

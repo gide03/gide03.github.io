@@ -1,7 +1,8 @@
 # Steam Island
 
 A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations.
-Each station stands for one kind of project in the portfolio: Robotics, Metering and Personal blog. Its name floats over it and links to the demo.
+Each station stands for one kind of project in the portfolio. The page is a tour: the train starts at Metering, and the button on the card drives it on to Robotics and to Personal blog.
+A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night.
 Drawn with three.js. The island and the train are models. The track, the tunnel portal, the things at the stations, the clouds and the smoke are built by code.
 
 | File | Purpose |
@@ -14,7 +15,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/ropebridge.ts` | The small rope bridge from the garden to the foot of the big tree |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
-| `src/world.ts` | The one frame loop: train, smoke, day and night, and the three views (island, follow, cab) |
+| `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/sound.ts` | The whistle, made with the Web Audio API |
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
@@ -127,7 +128,8 @@ Everything in `public/models/` is 10.5 MB. A visitor downloads 9.4 MB of it, a p
 ## What to change where
 
 - Where a station is, where its name board and its model stand, and what the board says: `PLACES` in `stations.ts`.
-- What a station's label says and where it links to: `station` in `i18n.ts` and `STATIONS` in `App.tsx`.
+- What a station's label and card say: `station` in `i18n.ts`. The order of the tour and the demo of a station: `STATIONS` in `App.tsx`. A station without `demo` is shown as ongoing.
+- How fast the train drives between stations, and where the tour camera is: `CRUISE`, `PARKED` and `RIDE` in `world.ts`.
 - Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `MOUTH` in `tools/build-island.py` for the opening in the rock).
 - Where the level crossing is, and how early and how fast its barrier closes: the numbers at the top of `crossing.ts`.
 - Order and spacing of the vehicles: `VEHICLES` and `GAP` in `train.ts`.
