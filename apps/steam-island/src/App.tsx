@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DICT, firstLang, type Lang } from './i18n';
 import { loadBridge } from './bridge';
 import { loadIsland } from './island';
+import { onProgress } from './progress';
 import { loadStations, type StationId } from './stations';
 import { loadTrain } from './train';
 import { createWorld, type View, type World } from './world';
@@ -19,6 +20,7 @@ function firstNight() {
 export function App() {
   const [lang, setLang] = useState<Lang>(firstLang);
   const [phase, setPhase] = useState<'loading' | 'running' | 'failed'>('loading');
+  const [share, setShare] = useState(0);        // of the download
   const [kmh, setKmh] = useState(30);
   const [moving, setMoving] = useState(false);
   const [step, setStep] = useState(0);          // the stop where the train is, or to which it drives
@@ -33,13 +35,17 @@ export function App() {
 
   useEffect(() => {
     let gone = false, made: World | null = null;
-    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge()]).then(([train, island, stations, bridge]) => {
+    onProgress(arrived => { if (!gone) setShare(before => Math.max(before, arrived)); });
+    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge()]).then(async ([train, island, stations, bridge]) => {
+      // Making the world keeps the page busy for a moment, so the full bar is painted first.
+      await new Promise(done => { setTimeout(done, 80); });
       if (gone) return;
       made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.setView(view);
       if (import.meta.env.DEV) Object.assign(window, { world: made });
-      setPhase('running');
+      await made.ready;
+      if (!gone) setPhase('running');
     }).catch(() => { if (!gone) setPhase('failed'); });
     return () => { gone = true; made?.dispose(); world.current = null; };
     // The world is made once; later changes reach it through the handlers below.
@@ -116,7 +122,15 @@ export function App() {
           })}
         </nav>
       )}
-      {phase !== 'running' && <p className="status" role="status">{phase === 'loading' ? t.loading : t.failed}</p>}
+      {phase === 'failed' && <p className="status" role="status">{t.failed}</p>}
+      {phase === 'loading' && (
+        <div className="status loading">
+          <p role="status">{share < 1 ? t.loading : t.building}</p>
+          <div className={share < 1 ? 'bar' : 'bar last'} role="progressbar" aria-label={t.loading} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+            <i style={{ transform: `scaleX(${share < 1 ? 0.03 + share * 0.82 : 1})` }} />
+          </div>
+        </div>
+      )}
       {phase === 'running' && tour && (
         <section className="panel" ref={card} aria-label={t.tour}>
           <div className="card">

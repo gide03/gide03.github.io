@@ -2,13 +2,15 @@
 // Robotics a robot arm and a dish, Metering an electricity meter that counts, a meter disc and a flow meter. Nothing moves at Personal Blog.
 // The models come from the .sculta scripts in tools/. Angles are the island model's (degrees, counter-clockwise from +x, seen from above).
 import {
-  BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, Vector3,
-  type BufferGeometry, type Material, type Object3D
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, Vector3,
+  type Material, type Matrix4, type Object3D
 } from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Island } from './island';
 import { flat } from './parts';
+import { track as count } from './progress';
 import type { Track } from './track';
 
 export type StationId = 'robotics' | 'metering' | 'blog';
@@ -36,27 +38,73 @@ function picture(w: number, h: number, draw: (pen: CanvasRenderingContext2D) => 
 
 export type StationModels = Record<StationId, Group>;
 export async function loadStations(): Promise<StationModels> {
-  const loader = new GLTFLoader(), load = async (name: string) => (await loader.loadAsync(`models/${name}-station.glb`)).scene;
-  const [robotics, metering, blog] = await Promise.all([load('robot'), load('metering'), load('blog')]);
+  const draco = new DRACOLoader().setDecoderPath('draco/'), loader = new GLTFLoader().setDRACOLoader(draco);
+  const load = async (name: string, kb: number) => (await count(name, kb, arrived => loader.loadAsync(`models/${name}-station.glb`, arrived))).scene;
+  const [robotics, metering, blog] = await Promise.all([load('robot', 195), load('metering', 179), load('blog', 281)]);
+  draco.dispose();
   return { robotics, metering, blog };
 }
 
-/** Joins the meshes that share a material into one, for fewer draw calls. Copies of a shape share its geometry, so each is cloned first. The groups in `apart` move, so each keeps its own meshes. */
+/** A material without pictures or light of its own. Its colour, roughness and metalness can go into the corners of a mesh. */
+const plain = (m: Material): m is MeshStandardMaterial => m instanceof MeshStandardMaterial && !m.transparent && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap
+  && !m.aoMap && !m.emissiveMap && m.emissive.getHex() === 0;
+
+/** Takes its colour, roughness and metalness from the corners, so meshes of different materials can be one mesh and look the same as before. */
+function cornerMaterial(like: MeshStandardMaterial) {
+  const m = new MeshStandardMaterial({ vertexColors: true, side: like.side, flatShading: like.flatShading });
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute vec2 surface;\nvarying vec2 vSurface;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;');
+    shader.fragmentShader = 'varying vec2 vSurface;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;');
+  };
+  m.customProgramCacheKey = () => 'corners';
+  return m;
+}
+
+/** A copy of the shape of a mesh in the frame of the model, with its material in the corners. */
+function corners(mesh: Mesh, back: Matrix4) {
+  const from = mesh.geometry as BufferGeometry, m = mesh.material as MeshStandardMaterial, n = from.getAttribute('position').count, paint = m.vertexColors ? from.getAttribute('color') : undefined;
+  const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), colour = new Float32Array(n * 3), surface = new Float32Array(n * 2), index = new Uint32Array(from.index ? from.index.count : n);
+  for (let k = 0; k < n; k++) {
+    for (const [to, name] of [[position, 'position'], [normal, 'normal']] as const) {
+      const a = from.getAttribute(name);
+      if (a) to.set([a.getX(k), a.getY(k), a.getZ(k)], k * 3);
+    }
+    colour.set([m.color.r * (paint?.getX(k) ?? 1), m.color.g * (paint?.getY(k) ?? 1), m.color.b * (paint?.getZ(k) ?? 1)], k * 3);
+    surface.set([m.roughness, m.metalness], k * 2);
+  }
+  for (let k = 0; k < index.length; k++) index[k] = from.index ? from.index.getX(k) : k;
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(position, 3));
+  g.setAttribute('normal', new BufferAttribute(normal, 3));
+  g.setAttribute('color', new BufferAttribute(colour, 3));
+  g.setAttribute('surface', new BufferAttribute(surface, 2));
+  g.setIndex(new BufferAttribute(index, 1));
+  return g.applyMatrix4(mesh.matrixWorld.clone().premultiply(back));
+}
+
+/** Joins the meshes of plain materials into one, and the others by material, for fewer draw calls. The groups in `apart` move, so each keeps its own meshes. */
 function merge(model: Group, apart: Object3D[]) {
-  const sets = new Map<Material, Mesh[]>();
+  const sets = new Map<Material | string, Mesh[]>();
   const collect = (o: Object3D) => {
     if (apart.includes(o)) return;
-    if (o instanceof Mesh) sets.set(o.material, [...sets.get(o.material) ?? [], o]);
+    if (o instanceof Mesh) {
+      const m = o.material as Material, key = plain(m) ? `${m.side} ${m.flatShading}` : m;
+      sets.set(key, [...sets.get(key) ?? [], o]);
+    }
     o.children.forEach(collect);
   };
   collect(model);
   model.updateWorldMatrix(true, true);
   const back = model.matrixWorld.clone().invert();
-  for (const [material, meshes] of sets) {
+  for (const [key, meshes] of sets) {
     if (meshes.length < 2) continue;
-    const joined = mergeGeometries(meshes.map(m => m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(back))));
+    const joined = typeof key === 'string'
+      ? new Mesh(mergeGeometries(meshes.map(m => corners(m, back))), cornerMaterial(meshes[0].material as MeshStandardMaterial))
+      : new Mesh(mergeGeometries(meshes.map(m => m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(back)))), key);
     for (const m of meshes) m.removeFromParent();
-    model.add(new Mesh(joined, material));
+    model.add(joined);
   }
 }
 
@@ -96,7 +144,9 @@ export function buildStations(group: Group, track: Track, island: Island, models
     const face = new MeshStandardMaterial({ map: name.texture, emissiveMap: name.texture, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.8 });
     lit.push(face);
     for (const z of [-0.95, 0.95]) part(new BoxGeometry(0.1, 3.3, 0.1).translate(0, 1.55, z), wood, board);
-    part(new BoxGeometry(0.08, 0.6, 2.1).translate(0, 2.85, 0), [face, face, wood, wood, wood, wood], board);
+    const sign = new BoxGeometry(0.08, 0.6, 2.1).translate(0, 2.85, 0);     // the name on two sides, wood on the other four
+    sign.clearGroups(); sign.addGroup(0, 12, 0); sign.addGroup(12, 24, 1);
+    part(sign, [face, wood], board);
     part(new BoxGeometry(0.34, 0.06, 2.3).translate(0, 3.22, 0), wood, board);
     const lamp = new PointLight(0xffc56b, 0, 11, 1.5);
     lamp.position.set(-0.9, 3.4, 0);
@@ -185,10 +235,10 @@ export function buildStations(group: Group, track: Track, island: Island, models
   return {
     list,
     update(time: number, dt: number) { for (const move of moves) move(time, dt); },
-    /** 0 is day, 1 is night. */
-    setNight(k: number) {
+    /** 0 is day, 1 is night. `lights`: whether the lamps take part. A lamp that is off still costs time for every pixel, so by day they do not. */
+    setNight(k: number, lights: boolean) {
       for (const m of lit) m.emissiveIntensity = 0.85 * k;
-      for (const l of lamps) l.intensity = 14 * k;
+      for (const l of lamps) { l.intensity = 14 * k; l.visible = lights; }
       for (const [m, day] of glow) m.emissiveIntensity = day + (2 - day) * k;
     }
   };
