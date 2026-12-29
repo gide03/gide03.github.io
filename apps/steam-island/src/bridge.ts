@@ -3,10 +3,11 @@
 import { Mesh, MeshStandardMaterial, type Group } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { track } from './progress';
 
 export async function loadBridge(): Promise<Group> {
   const draco = new DRACOLoader().setDecoderPath('draco/');
-  const { scene } = await new GLTFLoader().setDRACOLoader(draco).loadAsync('models/bridge.glb');
+  const { scene } = await track('bridge', 350, arrived => new GLTFLoader().setDRACOLoader(draco).loadAsync('models/bridge.glb', arrived));
   draco.dispose();
   return scene;
 }

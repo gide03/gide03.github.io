@@ -1,7 +1,7 @@
 // The one frame loop: moves the train, the smoke, the clouds and the camera, and draws.
 import { ACESFilmicToneMapping, Color, DirectionalLight, Group, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BOTTOM, RADIUS, TOP, TUNNEL, type IslandAssets } from './island';
+import { BOTTOM, RADIUS, smallScreen, TOP, TUNNEL, type IslandAssets } from './island';
 import { buildScenery } from './scenery';
 import type { StationId, StationModels } from './stations';
 import { whistle as playWhistle } from './sound';
@@ -11,6 +11,8 @@ import { CHIMNEY, NOSE, Smoke, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } 
 /** 'tour' looks at the train from outside the island: close at a station, from further away on the ride. */
 export type View = 'tour' | 'orbit' | 'chase' | 'cab';
 export interface World {
+  /** The first picture can be drawn. */
+  ready: Promise<void>;
   /** Speed in track units per second. */
   setSpeed(v: number): void;
   /** Drives forward to a station and stops there. Calls `arrived` once, unless something else moves the train first. */
@@ -35,16 +37,20 @@ export interface Assets { train: TrainAssets; island: IslandAssets; stations: St
 /** `label` gives the page element that names a station; the world keeps it over the station. */
 export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { night: boolean; calm: boolean; at: StationId }, label: (id: StationId) => HTMLElement | null): World {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const small = smallScreen();      // a phone draws fewer pixels, a smaller shadow, and the shadow not in every frame
+  let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = !small;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new Scene(), camera = new PerspectiveCamera(42, 1, 0.1, 800);
   const hemi = new HemisphereLight(DAY.sky, DAY.ground, 1.2), sun = new DirectionalLight(DAY.sun, 2.8);
   sun.position.set(30, 52, 22);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
   const reach = RADIUS + 3;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: TOP + 4, bottom: BOTTOM, near: 10, far: 130 });
   sun.shadow.bias = -0.0005;
@@ -79,14 +85,17 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3(), look = new Vector3();
   const middleOfIsland = controls.target.clone();
 
+  let lights = start.night || !small;        // whether the lamps are part of the scene; only a phone takes them out by day
   function applyNight(k: number) {
+    if (small && !k && !nightWant) lights = false;
     hemi.color.lerpColors(DAY.sky, NIGHT.sky, k);
     hemi.groundColor.lerpColors(DAY.ground, NIGHT.ground, k);
     hemi.intensity = mix(1.2, 0.8, k);
     sun.color.lerpColors(DAY.sun, NIGHT.sun, k);
     sun.intensity = mix(2.8, 1.4, k);
     train.headlight.intensity = 120 * k;
-    scenery.setNight(k);
+    train.headlight.visible = lights;
+    scenery.setNight(k, lights);
   }
   applyNight(night);
 
@@ -133,8 +142,22 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     camera.lookAt(look);
   }
 
+  /** Draws fewer pixels when a phone cannot keep up: looks at the mean time of 45 frames. */
+  let frames = -30, spent = 0;
+  function easeOff(ms: number) {
+    if (ms > 250) { frames = -10; spent = 0; return; }      // the page was hidden, or something was being made
+    if (++frames <= 0) return;
+    spent += ms;
+    if (frames < 45) return;
+    if (spent / frames > 25 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); renderer.setPixelRatio(ratio); frames = -10; } else frames = 0;
+    spent = 0;
+  }
+
+  let waiting = false, drawn = 0;   // waiting: the shaders for the lamps are being made, the last picture stays
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
+    if (waiting) { last = now; return; }
+    if (small) { easeOff(now - last); if (drawn++ % 3 === 0) renderer.shadowMap.needsUpdate = true; }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now; time += dt;
     resize();
@@ -196,10 +219,15 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       el.style.transform = `translate(${x.toFixed(1)}px,${((1 - a.y) / 2 * height).toFixed(1)}px)`;
     }
   }
-  frame = requestAnimationFrame(tick);
+  // The graphics driver makes the shaders in the background; the page stays alive meanwhile.
+  let gone = false;
+  const begin = () => { if (!gone) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+  resize();
+  const ready = renderer.compileAsync(scene, camera).then(begin, begin);
 
   if (import.meta.env.DEV) Object.assign(window, { camera, controls, train, track, scenery });   // for looking around from the console
   return {
+    ready,
     setSpeed(v) { want = v; goal = null; },
     goTo(id, arrived) {
       const L = track.length, left = ((place(id) - s) % L + L) % L;
@@ -217,7 +245,14 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       if (v === 'orbit') { controls.target.copy(middleOfIsland); camera.position.copy(orbitFrom); controls.update(); }
       if (v === 'tour') { controls.autoRotate = false; follow(0, true); }
     },
-    setNight(on) { nightWant = on ? 1 : 0; },
+    setNight(on) {
+      nightWant = on ? 1 : 0;
+      if (!on || lights) return;
+      lights = waiting = true;
+      applyNight(night);
+      const go = () => { waiting = false; frames = -10; spent = 0; };
+      renderer.compileAsync(scene, camera).then(go, go);
+    },
     whistle() {
       playWhistle();
       for (let i = 0; i < 7; i++) {
@@ -226,6 +261,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       }
     },
     dispose() {
+      gone = true;
       cancelAnimationFrame(frame);
       controls.removeEventListener('start', stopTurning);
       controls.dispose();

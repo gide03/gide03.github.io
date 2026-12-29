@@ -17,6 +17,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
+| `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
 | `src/sound.ts` | The whistle, made with the Web Audio API |
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
@@ -122,10 +123,16 @@ and joins all other meshes that share a material. Materials named `lamp_warm` li
 | `blog-station.sculta` | `blog-station.glb` | Pergola with a writer's desk, board with posts, letter box, flower beds, a garden bench, lamp post, bush, planter | none |
 
 ```
-sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
+sculta eval --strict --scene --out blog.glb tools/blog-station.sculta      # the same for the other two
+npx @gltf-transform/cli@4 draco blog.glb public/models/blog-station.glb --quantize-position 14 --quantize-normal 10 --quantize-color 10
 ```
 
-Everything in `public/models/` is 9.4 MB. A visitor downloads 8.4 MB of it, a phone 7.1 MB.
+Everything in `public/models/` is 6.1 MB. A visitor downloads 5.2 MB of it, a phone 3.8 MB. After a change in size, set the kilobytes in the `track` and `load` calls too: the loading bar uses them.
+
+## On a phone
+
+`smallScreen()` in `island.ts` decides. A phone gets smaller pictures, at most 1.5 pixels per CSS pixel, a shadow map of 1024 that is drawn in every third frame, and no lamps in the scene by day.
+When the frames still take more than 25 ms, `easeOff` in `world.ts` lowers the number of pixels in steps, down to 1 per CSS pixel.
 
 ## What to change where
 

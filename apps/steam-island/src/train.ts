@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { smallScreen } from './island';
+import { track } from './progress';
 import { RAIL_TOP, type Track } from './track';
 
 // Name and length of each vehicle, front to back. The models face +z, are centred, and stand on y = 0 (tools/split-train.py).
@@ -21,11 +22,11 @@ export interface TrainAssets { models: Group[]; colour: Texture }
 export async function loadTrain(): Promise<TrainAssets> {
   const gltf = new GLTFLoader(), pictures = new TextureLoader();
   const [colour, ...files] = await Promise.all([
-    pictures.loadAsync(smallScreen() ? 'models/train-color-2k.webp' : 'models/train-color.webp'),
-    ...VEHICLES.map(([name]) => gltf.loadAsync(`models/${name}.glb`))
+    smallScreen() ? track('train-color', 370, () => pictures.loadAsync('models/train-color-2k.webp')) : track('train-color', 920, () => pictures.loadAsync('models/train-color.webp')),
+    ...VEHICLES.map(([name]) => track(name, 90, arrived => gltf.loadAsync(`models/${name}.glb`, arrived)))
   ]);
   colour.flipY = false;   // glTF texture coordinates start at the top
-  colour.anisotropy = 16;
+  colour.anisotropy = smallScreen() ? 4 : 16;
   colour.colorSpace = SRGBColorSpace;
   return { models: files.map(f => f.scene), colour };
 }
