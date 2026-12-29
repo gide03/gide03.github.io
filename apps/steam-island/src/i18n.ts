@@ -14,11 +14,11 @@ const en = {
   stations: 'Stations', tour: 'Tour of the stations',
   heading: (name: string) => `On the way to ${name}`, enjoy: 'Enjoy the ride. The train stops by itself.', onTheWay: 'On the way…',
   next: (name: string) => `Next: ${name} \u2192`, again: (name: string) => `Back to ${name} \u2192`,
-  openDemo: 'Open the demo', ongoing: 'Ongoing', explore: 'Explore freely', back2tour: 'Station tour',
+  openDemo: 'Open the demo', openBlog: 'Read the blog', ongoing: 'Ongoing', explore: 'Explore freely', back2tour: 'Station tour',
   station: {
     metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'A smart electricity meter in your browser. Log in, read its values, and see every DLMS/COSEM frame explained.' },
     robotics: { name: 'Robotics', project: 'Particle filter', title: 'Particle Filter', about: 'A robot that has lost its position finds it again with wheel encoders and a camera. Kidnap it and watch it search.' },
-    blog: { name: 'Personal blog', project: 'Ongoing', title: 'Personal blog', about: 'Notes on what I make and learn. This station is still being built.' }
+    blog: { name: 'Personal blog', project: 'Soccer robots', title: 'Personal blog', about: 'Notes on what I make and learn. The first post is about building soccer robots at university.' }
   }
 };
 
@@ -37,11 +37,11 @@ const id: Dict = {
   stations: 'Stasiun', tour: 'Tur stasiun',
   heading: name => `Menuju ${name}`, enjoy: 'Nikmati perjalanannya. Kereta berhenti sendiri.', onTheWay: 'Dalam perjalanan…',
   next: name => `Berikutnya: ${name} \u2192`, again: name => `Kembali ke ${name} \u2192`,
-  openDemo: 'Buka demo', ongoing: 'Sedang dikerjakan', explore: 'Jelajah bebas', back2tour: 'Tur stasiun',
+  openDemo: 'Buka demo', openBlog: 'Baca blog', ongoing: 'Sedang dikerjakan', explore: 'Jelajah bebas', back2tour: 'Tur stasiun',
   station: {
     metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'Meter listrik pintar di browser. Login, baca nilainya, dan lihat penjelasan setiap frame DLMS/COSEM.' },
     robotics: { name: 'Robotika', project: 'Particle filter', title: 'Particle Filter', about: 'Robot yang kehilangan posisinya menemukannya kembali dengan encoder roda dan kamera. Culik robotnya dan lihat ia mencari.' },
-    blog: { name: 'Blog pribadi', project: 'Sedang dikerjakan', title: 'Blog pribadi', about: 'Catatan tentang yang saya buat dan pelajari. Stasiun ini masih dibangun.' }
+    blog: { name: 'Blog pribadi', project: 'Robot sepak bola', title: 'Blog pribadi', about: 'Catatan tentang yang saya buat dan pelajari. Tulisan pertama tentang membangun robot sepak bola semasa kuliah.' }
   }
 };
 
