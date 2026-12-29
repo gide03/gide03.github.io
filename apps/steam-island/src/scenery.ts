@@ -3,24 +3,25 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, PointsMaterial, Shape, Vector3
 } from 'three';
+import { buildCrossing, type Passing } from './crossing';
 import { Island, TUNNEL, type IslandAssets } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
-import { buildStations, type Station } from './stations';
+import { buildStations, type Station, type StationModels } from './stations';
 import { HALF_GAUGE, RAIL_TOP, sweep, type Track } from './track';
 
 export interface Scenery {
   group: Group;        // moves with the island
   sky: Group;          // stays where it is
   stations: Station[];
-  update(time: number, dt: number): void;
+  update(time: number, dt: number, train: Passing): void;
   /** 0 is day, 1 is night. */
   setNight(k: number): void;
 }
 
 const STONE = 0xb3a691;
 
-export function buildScenery(track: Track, assets: IslandAssets, robotics: Group): Scenery {
+export function buildScenery(track: Track, assets: IslandAssets, models: StationModels): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
   const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -77,9 +78,7 @@ export function buildScenery(track: Track, assets: IslandAssets, robotics: Group
   arch.push([1.15, -0.05]);
   add(sweep(track, into + 1, out - 0.3, 24, arch), dark, group, false);
 
-  const stations = buildStations(group, track, island, robotics);
-
-
+  const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
 
   // Small rocks that float near the island.
   const drifters: { g: Group; y: number; phase: number }[] = [];
@@ -123,8 +122,9 @@ export function buildScenery(track: Track, assets: IslandAssets, robotics: Group
 
   return {
     group, sky, stations: stations.list,
-    update(time, dt) {
+    update(time, dt, train) {
       stations.update(time, dt);
+      crossing.update(time, dt, train);
       for (const c of clouds) {
         c.angle += c.speed * dt;
         c.g.position.set(c.far * Math.cos(c.angle), c.y, c.far * Math.sin(c.angle));

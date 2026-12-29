@@ -1,0 +1,216 @@
+# The metering station: on the outer side of the track two large electricity meters, a meter house and a power pole;
+# on the inner side a wooden shelter, a lamp and a water tower with a flow meter.
+# Makes public/models/metering-station.glb. Run: sculta eval --strict --scene --out metering-station.glb metering-station.sculta
+#
+# Units, origin and axes are those of robot-station.sculta: the origin is on the centre line of the track, x points away from the island centre,
+# z is up, the train runs towards -y. Nodes the page moves: "disc" turns around y (up), "needle" around x. "lcd" marks the middle of the display.
+smooth(38)
+
+R = 15.7                      # radius of the track
+HA = 0.36                     # height of the outer platform
+HB = 0.40                     # height of the inner platform
+
+# ---- helpers ----
+def px(lat, a) = (R + lat) * cos(a * pi / 180) - R
+def py(lat, a) = (R + lat) * sin(a * pi / 180)
+def arc(l0, l1, a0, a1, z0, z1, n=16) = extrude2d([(px(l0, a0 + (a1-a0)*i/n), py(l0, a0 + (a1-a0)*i/n)) for i in range(n+1)] + [(px(l1, a1 - (a1-a0)*i/n), py(l1, a1 - (a1-a0)*i/n)) for i in range(n+1)], z0, z1)
+# Puts something beside the track, turned with it.
+def put(m, lat, a, z) = m | rot(0, 0, a) | move(px(lat, a), py(lat, a), z)
+# A shape drawn in (x, z), t thick, with its middle on y = 0; and one drawn in (y, z), with its middle on x = 0.
+def upright(points, t) = extrude2d(points, -t/2, t/2) | rot(90, 0, 0)
+def facing(points, t) = extrude2d(points, -t/2, t/2) | rot(90, 0, 90)
+
+# ---- materials ----
+def concrete(m) = m | mat("concrete", color=(0.63, 0.61, 0.575), roughness=0.92)
+def pale(m) = m | mat("concrete_pale", color=(0.73, 0.71, 0.665), roughness=0.9)
+def shade(m) = m | mat("concrete_dark", color=(0.47, 0.455, 0.435), roughness=0.95)
+def metal(m) = m | mat("metal", color=(0.42, 0.43, 0.45), metallic=0.45, roughness=0.5)
+def silver(m) = m | mat("silver", color=(0.80, 0.82, 0.84), metallic=0.6, roughness=0.32)
+def dark(m) = m | mat("dark", color=(0.13, 0.14, 0.16), metallic=0.2, roughness=0.55)
+def casing(m) = m | mat("casing", color=(0.90, 0.91, 0.90), roughness=0.45)
+def grey(m) = m | mat("casing_grey", color=(0.62, 0.66, 0.70), roughness=0.5)
+def blue(m) = m | mat("metering_blue", color=(0.13, 0.36, 0.66), roughness=0.45)
+def red(m) = m | mat("signal_red", color=(0.80, 0.14, 0.12), roughness=0.5)
+def white(m) = m | mat("white_paint", color=(0.90, 0.89, 0.85), roughness=0.75)
+def cream(m) = m | mat("cream", color=(0.89, 0.78, 0.58), roughness=0.85)
+def moss(m) = m | mat("roof_green", color=(0.20, 0.38, 0.33), roughness=0.6)
+def wood(m) = m | mat("wood", color=(0.60, 0.39, 0.23), roughness=0.9)
+def wood2(m) = m | mat("wood_light", color=(0.69, 0.47, 0.29), roughness=0.9)
+def wood3(m) = m | mat("wood_dark", color=(0.42, 0.27, 0.17), roughness=0.92)
+def yellow(m) = m | mat("line_yellow", color=(0.95, 0.76, 0.16), roughness=0.8)
+def glow(m) = m | mat("screen_cyan", color=(0.10, 0.45, 0.56), roughness=0.3, emissive=(0.10, 0.62, 0.76), emissive_strength=0.8)
+def warm(m) = m | mat("lamp_warm", color=(1.0, 0.92, 0.75), roughness=0.4, emissive=(1.0, 0.82, 0.52), emissive_strength=1.0)
+def amber(m) = m | mat("led_amber", color=(1.0, 0.72, 0.25), roughness=0.4, emissive=(1.0, 0.62, 0.15), emissive_strength=1.4)
+def painted(m, low) = m | vcolor(low=(low, low, low + 0.02), high=(1, 1, 1), axis=z, ao=0.25)
+
+# ==== 1. the platforms ====
+_joints = [arc(1.0, 3.9, a - 0.05, a + 0.05, HA - 0.018, HA + 0.1, n=1) for a in [-9, -6, -3, 0, 3, 6, 9]]
+_skirt = [arc(0.9, 1.335, a - 0.07, a + 0.07, 0.03, HA - 0.11, n=1) for a in [-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5]]
+outer = painted(concrete(arc(1.3, 3.5, -11.95, 12.45, -0.25, HA) | bevel(top_rim, 0.025, segs=2) | cut(_joints) | cut(_skirt)), 0.74) | group("outer")
+outer_edge = pale(arc(1.255, 1.5, -12, 12.5, HA - 0.085, HA + 0.014) | bevel(top_rim, 0.014, segs=2)) | group("outer")
+outer_foot = shade(arc(1.25, 3.55, -12.05, 12.55, -0.25, 0.035)) | group("outer")
+outer_line = yellow(arc(1.60, 1.70, -11.7, 12.2, HA - 0.01, HA + 0.008)) | group("outer")
+
+_ijoints = [arc(-3.9, -1.0, a - 0.06, a + 0.06, HB - 0.018, HB + 0.1, n=1) for a in [-10, -6, -2, 2, 6, 10, 14]]
+_iskirt = [arc(-1.335, -0.9, a - 0.08, a + 0.08, 0.03, HB - 0.11, n=1) for a in [-12, -8, -4, 0, 4, 8, 12, 16]]
+inner = painted(concrete(arc(-3.4, -1.3, -14.45, 18.45, -0.25, HB) | bevel(top_rim, 0.025, segs=2) | cut(_ijoints) | cut(_iskirt)), 0.74) | group("inner")
+inner_edge = pale(arc(-1.5, -1.255, -14.5, 18.5, HB - 0.085, HB + 0.014) | bevel(top_rim, 0.014, segs=2)) | group("inner")
+inner_foot = shade(arc(-3.45, -1.25, -14.55, 18.55, -0.25, 0.035)) | group("inner")
+inner_line = yellow(arc(-1.70, -1.60, -14.2, 18.2, HB - 0.01, HB + 0.008)) | group("inner")
+
+# ==== 2. the smart meter ==== It is not turned with the track, so the page can lay its display on it.
+MX = px(2.35, -1.6)
+MY = py(2.35, -1.6)
+def smart(m) = m | move(MX, MY, HA)
+smart_plinth = shade(smart(box(0.70, 1.16, 0.12, z0=-0.01) | bevel(top_rim, 0.02))) | group("smart")
+_body = box(0.50, 0.96, 1.52, z0=0.10) | bevel(vertical, 0.08, segs=3) | bevel(top_rim, 0.035, segs=2)
+smart_body = painted(casing(smart(_body)), 0.82) | group("smart")
+_cover = box(0.57, 0.90, 0.42, z0=0.17) | bevel(all, 0.025)
+smart_cover = grey(smart([_cover, box(0.53, 0.985, 0.02, at=(0, 0, 0.66))])) | group("smart")
+_bezel = box(0.545, 0.80, 0.40, at=(0, 0, 1.31)) | bevel(all, 0.02)
+smart_bezel = dark(smart([_bezel, cyl(0.02, 0.30, segs=8, at=(0, 0.33, 1.74)), box(0.575, 0.012, 0.10, at=(0, 0.27, 0.36)), box(0.575, 0.012, 0.10, at=(0, -0.27, 0.36))])) | group("smart")
+smart_glass = mat(smart(box(0.555, 0.68, 0.28, at=(0, 0, 1.31))), "lcd_glass", color=(0.05, 0.10, 0.08), roughness=0.2) | group("lcd", pivot=(MX, MY, HA + 1.31))
+smart_blue = blue(smart([box(0.515, 0.975, 0.06, at=(0, 0, 1.545)), box(0.52, 0.30, 0.10, at=(0, -0.22, 0.80)), cyl(0.05, 0.525, segs=20, axis=x, at=(0, 0.10, 0.90)), sphere(0.045, segs=12, rings=8, at=(0, 0.33, 1.90))])) | group("smart")
+smart_dark_marks = dark(smart([box(0.522, 0.012 + 0.008 * (i % 3), 0.07, at=(0, 0.17 + 0.032*i, 0.775)) for i in range(8)] + [cyl(0.028, 0.53, segs=16, axis=x, at=(0, 0.10, 0.90)), cyl(0.024, 0.60, segs=8, axis=x, at=(0, 0.37, 0.50)), cyl(0.024, 0.60, segs=8, axis=x, at=(0, -0.37, 0.50)), cyl(0.024, 0.60, segs=8, axis=x, at=(0, 0.37, 0.25)), cyl(0.024, 0.60, segs=8, axis=x, at=(0, -0.37, 0.25))])) | group("smart")
+smart_print = white(smart([box(0.526, w, 0.014, at=(0, -0.22, z)) for (w, z) in [(0.22, 0.825), (0.16, 0.80), (0.20, 0.775)]])) | group("smart")
+smart_pulse = mat(smart([cyl(0.024, 0.525, segs=12, axis=x, at=(0, 0.28, 0.96))]), "pulse_red", color=(0.45, 0.05, 0.05), roughness=0.4, emissive=(1.0, 0.16, 0.10), emissive_strength=1.0) | group("smart")
+smart_ready = glow(smart([cyl(0.02, 0.525, segs=12, axis=x, at=(0, 0.37, 0.96))])) | group("smart")
+smart_pipes = metal(smart([tube([(0, 0.44, 0.40), (0, 0.55, 0.40), (0, 0.55, 0.0)], r=0.03), tube([(0, -0.44, 0.40), (0, -0.55, 0.40), (0, -0.55, 0.0)], r=0.03)])) | group("smart")
+
+# ==== 3. the meter with a turning disc ====
+CX = px(2.35, -8)
+CY = py(2.35, -8)
+CZ = HA + 1.02                # the middle of the round face
+def classic(m) = m | rot(0, 0, -8) | move(CX, CY, HA)
+classic_plinth = shade(classic(box(0.70, 1.10, 0.12, z0=-0.01) | bevel(top_rim, 0.02))) | group("classic")
+classic_body = painted(blue(classic(box(0.40, 0.92, 1.42, z0=0.10) | bevel(vertical, 0.05, segs=2) | bevel(top_rim, 0.03, segs=2))), 0.75) | group("classic")
+classic_ring = silver(classic([cyl(0.415, 0.54, segs=40, axis=x, at=(0, 0, 1.02)) | bevel(outer_rim, 0.025, segs=2)])) | group("classic")
+_slot = box(0.8, 0.50, 0.075, at=(0, 0, 0.98))
+_round = cyl(0.365, 0.565, segs=40, axis=x, at=(0, 0, 1.02)) | cut(_slot)
+classic_face = casing(classic(_round)) | group("classic")
+classic_slot = dark(classic([box(0.42, 0.52, 0.09, at=(0, 0, 0.98)) | cut(box(0.60, 0.44, 0.045, at=(0, 0, 0.98))), box(0.575, 0.47, 0.125, at=(0, 0, 1.20)) | bevel(all, 0.008)])) | group("classic")
+classic_drums = casing(classic([box(0.29, 0.072, 0.092, at=(s*0.1475, s*(-0.176 + 0.088*i), 1.20)) for (s, i) in [(1,0), (1,1), (1,2), (1,3), (-1,0), (-1,1), (-1,2), (-1,3)]])) | group("classic")
+classic_drum_red = red(classic([box(0.29, 0.072, 0.092, at=(0.1475, 0.176, 1.20)), box(0.29, 0.072, 0.092, at=(-0.1475, -0.176, 1.20)), box(0.572, 0.05, 0.05, at=(0, 0, 0.905))])) | group("classic")
+# Digits of seven strokes, once for each side of the meter: s is 1 for the side away from the track.
+def stroke(i, s, u, v) = box(0.006, 0.030 - 0.021*u*u, 0.009 + 0.021*u*u, at=(s*0.2945, s*(-0.176 + 0.088*i + u*0.017), 1.20 + v*0.032))
+_strokes = [(0,0,1), (0,0,-1), (0,-1,0.5), (0,1,0.5), (0,-1,-0.5), (0,1,-0.5), (1,0,0), (1,-1,0.5), (1,1,0.5), (1,1,-0.5), (2,0,1), (2,0,0), (2,0,-1), (2,-1,0.5), (2,1,0.5), (2,-1,-0.5), (2,1,-0.5), (3,0,1), (3,0,0), (3,0,-1), (3,1,0.5), (3,-1,-0.5), (4,0,1), (4,1,0.5), (4,1,-0.5)]     # 04827
+classic_digits = dark(classic([stroke(i, 1, u, v) for (i, u, v) in _strokes] + [stroke(i, -1, u, v) for (i, u, v) in _strokes])) | group("classic")
+classic_plate = dark(classic([box(0.572, w, 0.012, at=(0, y, z)) for (w, y, z) in [(0.34, 0, 0.845), (0.26, 0, 0.815), (0.18, 0, 0.785), (0.30, 0, 1.305)]])) | group("classic")
+classic_glass = mat(classic(cyl(0.375, 0.62, segs=40, axis=x, at=(0, 0, 1.02)) | bevel(outer_rim, 0.03, segs=2)), "glass", color=(0.80, 0.92, 0.97), alpha=0.16, roughness=0.08) | group("classic")
+classic_screws = silver(classic([cyl(0.026, 0.43, segs=8, axis=x, at=(0, y*0.38, z)) for (y, z) in [(-1, 1.42), (1, 1.42), (-1, 0.22), (1, 0.22)]] + [box(0.44, 0.66, 0.30, at=(0, 0, 0.36)) | bevel(all, 0.02)])) | group("classic")
+classic_cover = dark(classic([box(0.45, 0.05, 0.16, at=(0, -0.24 + 0.12*i, 0.33)) for i in range(5)])) | group("classic")
+disc = silver(cyl(0.292, 0.022, segs=48) | move(CX, CY, HA + 0.98)) | group("disc", pivot=(CX, CY, HA + 0.98))
+disc_mark = red(box(0.05, 0.10, 0.030, at=(0.272, 0, 0)) | move(CX, CY, HA + 0.98)) | group("disc")
+classic_pipes = metal(classic([tube([(0, 0.42, 0.45), (0, 0.53, 0.45), (0, 0.53, 0.0)], r=0.03), tube([(0, -0.42, 0.45), (0, -0.53, 0.45), (0, -0.53, 0.0)], r=0.03)])) | group("classic")
+
+# ==== 4. the meter house ====
+def house(m) = m | rot(0, 0, 6.4) | move(px(2.55, 6.4), py(2.55, 6.4), HA)
+house_walls = painted(cream(house(box(1.00, 1.30, 1.40, z0=0.05) | bevel(vertical, 0.02))), 0.78) | group("house")
+house_base = shade(house(box(1.12, 1.42, 0.16, z0=-0.01) | bevel(top_rim, 0.025))) | group("house")
+_corners = [box(0.10, 0.10, 1.34, at=(x*0.48, y*0.63, 0.75)) for (x, y) in [(-1,-1), (-1,1), (1,-1), (1,1)]]
+_window = [box(0.05, 0.56, 0.05, at=(0.515, -0.24, z)) for z in [0.64, 1.18]] + [box(0.05, 0.05, 0.58, at=(0.515, -0.24 + y, 0.91)) for y in [-0.265, 0.265]] + [box(0.03, 0.025, 0.5, at=(0.51, -0.24, 0.91)), box(0.03, 0.5, 0.025, at=(0.51, -0.24, 0.91))]
+_doorframe = [box(0.05, 0.06, 1.02, at=(-0.515, y, 0.62)) for y in [-0.25, 0.25]] + [box(0.05, 0.56, 0.07, at=(-0.515, 0, 1.14))]
+house_trim = white(house(_corners + _window + _doorframe)) | group("house")
+house_glass = glow(house([box(0.03, 0.50, 0.50, at=(0.495, -0.24, 0.91)), box(0.03, 0.26, 0.20, at=(-0.518, 0, 0.93))])) | group("house")
+house_door = blue(house([box(0.04, 0.46, 0.98, at=(-0.505, 0, 0.62)), box(0.12, 0.62, 0.035, at=(0.55, -0.24, 0.60))])) | group("house")
+# The roof is a vault over the short side, with ribs.
+def vault(w, h, t) = upright([(w*cos(pi*i/14), h*sin(pi*i/14)) for i in range(15)] + [(-w, -0.07), (w, -0.07)], t)
+house_roof = painted(moss(house(vault(0.64, 0.36, 1.52) | bevel(sharp, 0.012) | move(0, 0, 1.52))), 0.8) | group("house")
+house_ribs = moss(house([vault(0.665, 0.385, 0.05) | move(0, -0.70 + 0.35*i, 1.52) for i in range(5)])) | group("house")
+_gable = upright([(0.42*cos(pi*i/12), 0.23*sin(pi*i/12)) for i in range(13)], 1.56)
+house_gable = white(house(_gable | move(0, 0, 1.54))) | group("house")
+# Three small meters on the wall beside the window, and the sign with the bolt at the end that faces the big meters.
+house_minis = casing(house([box(0.06, 0.145, 0.22, at=(0.525, 0.16 + 0.165*i, 1.00)) | bevel(all, 0.01) for i in range(3)])) | group("house")
+house_minis_dark = dark(house([cyl(0.055, 0.08, segs=18, axis=x, at=(0.525, 0.16 + 0.165*i, 1.03)) for i in range(3)] + [tube([(0.53, 0.16 + 0.165*i, 0.90), (0.53, 0.16 + 0.165*i, 0.62)], r=0.013) for i in range(3)] + [box(0.06, 0.48, 0.06, at=(0.53, 0.325, 0.60))])) | group("house")
+house_minis_face = white(house([cyl(0.042, 0.09, segs=18, axis=x, at=(0.525, 0.16 + 0.165*i, 1.03)) for i in range(3)])) | group("house")
+house_sign = yellow(house(upright([(-0.23, -0.17), (0.23, -0.17), (0, 0.23)], 0.03) | move(0, -0.665, 0.95))) | group("house")
+_bolt = upright([(0.035, 0.11), (-0.06, -0.02), (-0.008, -0.02), (-0.035, -0.12), (0.06, 0.03), (0.008, 0.03)], 0.02)
+house_bolt = dark(house([_bolt | move(0, -0.685, 0.92), box(0.05, 0.03, 0.05, at=(-0.545, 0.17, 0.60)), upright([(-0.27, -0.195), (0.27, -0.195), (0, 0.275)], 0.02) | move(0, -0.655, 0.95)])) | group("house")
+house_lamp = warm(house([sphere(0.06, segs=12, rings=8, at=(-0.57, 0, 1.27)), sphere(0.06, segs=12, rings=8, at=(0.57, -0.24, 1.30))])) | group("house")
+
+# ==== 5. the power pole ====
+def pole(m) = m | rot(0, 0, 11.2) | move(px(2.95, 11.2), py(2.95, 11.2), HA)
+pole_wood = painted(wood3(pole([cone(0.085, 0.055, 3.1, segs=14) | align_z0(-0.02), box(0.09, 1.30, 0.09, at=(0.07, 0, 2.78)), box(0.09, 0.80, 0.08, at=(0.07, 0, 2.42)), tube([(0.07, 0.42, 2.76), (0.05, 0.04, 2.50)], r=0.018), tube([(0.07, -0.42, 2.76), (0.05, -0.04, 2.50)], r=0.018)])), 0.7) | group("pole")
+_ins = revolve([(0, 0), (0.022, 0), (0.022, 0.04), (0.05, 0.05), (0.05, 0.07), (0.028, 0.08), (0.045, 0.09), (0.045, 0.11), (0.025, 0.12), (0.03, 0.15), (0, 0.16)], segs=12)
+pole_insulators = white(pole([_ins | move(0.07, y, 2.815) for y in [-0.58, -0.22, 0.22, 0.58]] + [_ins | move(-0.17, y, 2.03) for y in [-0.09, 0.09]])) | group("pole")
+_can = revolve([(0, 1.45), (0.17, 1.45), (0.18, 1.48), (0.18, 1.95), (0.20, 1.96), (0.20, 2.00), (0.13, 2.05), (0, 2.05)], segs=20)
+_fins = [box(0.05, 0.014, 0.36, at=(-0.17 - 0.20*cos(pi*(i-3)/7), 0.20*sin(pi*(i-3)/7), 1.71)) for i in range(7)]
+pole_can = grey(pole([_can | move(-0.17, 0, 0)] + _fins)) | group("pole")
+# The wires hang from the pole to the mast on the house, in the frame of the track.
+def ax(lat, a, x, y) = px(lat, a) + x*cos(a*pi/180) - y*sin(a*pi/180)
+def ay(lat, a, x, y) = py(lat, a) + x*sin(a*pi/180) + y*cos(a*pi/180)
+def wire(y, m) = tube(bezier([(ax(2.95, 11.2, 0.07, y), ay(2.95, 11.2, 0.07, y), HA + 2.96), (ax(2.95, 11.2, 0, y - 0.3), ay(2.95, 11.2, 0, y - 0.3), HA + 2.35), (ax(2.55, 6.4, 0, m + 0.4), ay(2.55, 6.4, 0, m + 0.4), HA + 2.15), (ax(2.55, 6.4, 0, m), ay(2.55, 6.4, 0, m), HA + 2.30)], segs=16), r=0.010)
+pole_wires = dark([wire(-0.58, -0.04), wire(-0.22, 0.12), wire(0.22, 0.28)]) | group("pole")
+pole_drops = dark(pole([tube([(-0.17, 0.09, 2.17), (-0.05, 0.16, 2.60), (0.07, 0.22, 2.95)], r=0.009), tube([(-0.17, -0.09, 2.17), (-0.05, -0.16, 2.60), (0.07, -0.22, 2.95)], r=0.009)])) | group("pole")
+house_mast = metal(house([cyl(0.022, 0.44, segs=10, at=(0, 0.12, 2.05)), box(0.04, 0.42, 0.04, at=(0, 0.12, 2.24))] + [cyl(0.02, 0.05, segs=8, at=(0, 0.12 + y, 2.27)) for y in [-0.16, 0, 0.16]])) | group("house")
+
+# ==== 6. the fence ====
+_picket = facing([(-0.042, 0.0), (0.042, 0.0), (0.042, 0.46), (0, 0.53), (-0.042, 0.46)], 0.025)
+def pickets(a0, n) = [_picket | rot(0, 0, a0 + 0.42*i) | move(px(3.30, a0 + 0.42*i), py(3.30, a0 + 0.42*i), HA + 0.03) for i in range(n)]
+fence = painted(white(pickets(-11.4, 5) + pickets(-5.7, 6) + pickets(0.75, 8)), 0.8) | group("fence")
+fence_rails = white([arc(3.255, 3.285, a0, a1, HA + z, HA + z + 0.05, n=4) for (a0, a1, z) in [(-11.6, -9.5, 0.14), (-11.6, -9.5, 0.34), (-5.9, -3.4, 0.14), (-5.9, -3.4, 0.34), (0.55, 3.9, 0.14), (0.55, 3.9, 0.34)]]) | group("fence")
+
+# ==== 7. the shelter on the inner platform ==== Its own frame: +x looks at the track.
+def shelter(m) = m | rot(0, 0, -2.5) | move(px(-2.45, -2.5), py(-2.45, -2.5), HB)
+_posts = [box(0.12, 0.12, z, at=(x, y, z/2 - 0.01)) | bevel(vertical, 0.015) for (x, y, z) in [(0.52, -1.55, 1.78), (0.52, 0, 1.78), (0.52, 1.55, 1.78), (-0.60, -1.55, 1.60), (-0.60, 0, 1.60), (-0.60, 1.55, 1.60)]]
+shelter_posts = painted(white(shelter(_posts)), 0.72) | group("shelter")
+shelter_shoes = blue(shelter([box(0.16, 0.16, 0.14, at=(x, y, 0.06)) | bevel(top_rim, 0.015) for (x, y) in [(0.52, -1.55), (0.52, 0), (0.52, 1.55), (-0.60, -1.55), (-0.60, 0), (-0.60, 1.55)]])) | group("shelter")
+def brace(s, y) = tube([(0.52, y, 1.30), (0.52, y + s*0.34, 1.70)], r=0.03)
+_beams = [box(0.11, 3.75, 0.13, at=(0.52, 0, 1.80)), box(0.11, 3.75, 0.13, at=(-0.60, 0, 1.62))]
+shelter_beams = wood3(shelter(_beams + [brace(1, -1.55), brace(1, 0), brace(-1, 0), brace(-1, 1.55)])) | group("shelter")
+def lid(m) = m | rot(0, -9, 0) | move(-0.04, 0, 1.80)
+shelter_rafters = wood3(shelter(lid([box(1.66, 0.08, 0.09, at=(0, -1.70 + 0.68*i, 0.0)) for i in range(6)]))) | group("shelter")
+_plank = box(1.86, 0.262, 0.05) | bevel(all, 0.008)
+shelter_planks = wood(shelter(lid([_plank | move(0.01 * (i % 3), -1.89 + 0.27*i, 0.07 + 0.006 * (i % 2)) for i in [0, 2, 3, 5, 7, 8, 10, 12, 13]]))) | group("shelter")
+shelter_planks_light = wood2(shelter(lid([_plank | move(0.012 * (i % 3), -1.89 + 0.27*i, 0.07 + 0.006 * (i % 2)) for i in [1, 4, 6, 9, 11, 14]]))) | group("shelter")
+shelter_fascia = wood3(shelter(lid([box(0.05, 4.10, 0.13, at=(0.95, 0, 0.04)), box(0.05, 4.10, 0.13, at=(-0.95, 0, 0.04))]))) | group("shelter")
+
+# Benches: slats on cast feet.
+def bench(m, y) = m | move(-0.22, y, 0)
+_foot = upright([(-0.22, 0), (-0.16, 0), (-0.13, 0.22), (0.16, 0.22), (0.19, 0), (0.25, 0), (0.22, 0.27), (-0.14, 0.27), (-0.24, 0.58), (-0.30, 0.58)], 0.05)
+bench_feet = metal(shelter([bench(_foot, y) for y in [-1.28, -0.30, 0.30, 1.28]])) | group("shelter/benches")
+_seat = [box(0.095, 1.18, 0.03, at=(-0.09 + 0.115*i, 0, 0.285)) | bevel(all, 0.006) for i in range(3)] + [box(0.03, 1.18, 0.085, at=(-0.185 - 0.033*i, 0, 0.36 + 0.105*i)) | bevel(all, 0.006) for i in range(3)]
+bench_slats = wood2(shelter([bench(_seat, y) for y in [-0.79, 0.79]])) | group("shelter/benches")
+
+# The name in lights, readable from both sides of the shelter.
+sign_case = dark(shelter([box(0.09, 1.50, 0.32, at=(0.66, 0, 1.52)) | bevel(all, 0.012), box(0.10, 0.04, 0.05, at=(0.60, 0.5, 1.76)), box(0.10, 0.04, 0.05, at=(0.60, -0.5, 1.76)), box(0.03, 0.04, 0.16, at=(0.65, 0.5, 1.71)), box(0.03, 0.04, 0.16, at=(0.65, -0.5, 1.71))])) | group("shelter/sign")
+_dots = [(-23,3), (-19,3), (-23,2), (-22,2), (-20,2), (-19,2), (-23,1), (-21,1), (-19,1), (-23,0), (-21,0), (-19,0), (-23,-1), (-19,-1), (-23,-2), (-19,-2), (-23,-3), (-19,-3), (-17,3), (-16,3), (-15,3), (-14,3), (-13,3), (-17,2), (-17,1), (-17,0), (-16,0), (-15,0), (-14,0), (-17,-1), (-17,-2), (-17,-3), (-16,-3), (-15,-3), (-14,-3), (-13,-3), (-11,3), (-10,3), (-9,3), (-8,3), (-7,3), (-9,2), (-9,1), (-9,0), (-9,-1), (-9,-2), (-9,-3), (-5,3), (-4,3), (-3,3), (-2,3), (-1,3), (-5,2), (-5,1), (-5,0), (-4,0), (-3,0), (-2,0), (-5,-1), (-5,-2), (-5,-3), (-4,-3), (-3,-3), (-2,-3), (-1,-3), (1,3), (2,3), (3,3), (4,3), (1,2), (5,2), (1,1), (5,1), (1,0), (2,0), (3,0), (4,0), (1,-1), (3,-1), (1,-2), (4,-2), (1,-3), (5,-3), (8,3), (9,3), (10,3), (9,2), (9,1), (9,0), (9,-1), (9,-2), (8,-3), (9,-3), (10,-3), (13,3), (17,3), (13,2), (14,2), (17,2), (13,1), (15,1), (17,1), (13,0), (16,0), (17,0), (13,-1), (17,-1), (13,-2), (17,-2), (13,-3), (17,-3), (20,3), (21,3), (22,3), (19,2), (23,2), (19,1), (19,0), (21,0), (22,0), (23,0), (19,-1), (23,-1), (19,-2), (23,-2), (20,-3), (21,-3), (22,-3)]
+_q = 0.0275
+sign_front = amber(shelter([box(0.010, 0.022, 0.022, at=(0.706, _q*(x+0.5), 1.52 + _q*z)) for (x, z) in _dots])) | group("shelter/sign")
+sign_back = amber(shelter([box(0.010, 0.022, 0.022, at=(0.614, -_q*(x+0.5), 1.52 + _q*z)) for (x, z) in _dots])) | group("shelter/sign")
+shelter_light = warm(shelter(lid([box(0.10, 0.9, 0.03, at=(-0.35, y, 0.03)) for y in [-0.80, 0.80]]))) | group("shelter")
+
+# ==== 8. the lamp post ====
+def lamp(m) = m | rot(0, 0, -12.6) | move(px(-2.7, -12.6), py(-2.7, -12.6), HB)
+_post = revolve([(0, -0.01), (0.17, -0.01), (0.17, 0.05), (0.13, 0.09), (0.085, 0.20), (0.07, 0.24), (0.055, 0.30), (0.045, 1.4), (0.06, 1.41), (0.06, 1.46), (0.042, 1.47), (0.036, 2.52), (0.05, 2.53), (0.05, 2.58), (0, 2.62)], segs=16)
+lamp_post = painted(moss(lamp([_post, tube(bezier([(0, 0, 2.32), (0.25, 0, 2.38), (0.46, 0, 2.42), (0.50, 0, 2.18)], segs=14), r=0.022), tube([(0, 0, 2.10), (0.24, 0, 2.355)], r=0.013)])), 0.75) | group("lamp")
+lamp_shade = moss(lamp(revolve([(0.0, 2.22), (0.045, 2.22), (0.055, 2.15), (0.10, 2.12), (0.185, 2.01), (0.185, 1.985), (0.165, 1.985), (0.09, 2.08), (0.0, 2.09)], segs=20) | move(0.50, 0, 0))) | group("lamp")
+lamp_bulb = warm(lamp(sphere(0.075, segs=14, rings=8) | move(0.50, 0, 2.035))) | group("lamp")
+
+# ==== 9. the water tower ==== Not turned with the track, so its needle turns around the page's x axis.
+TX = px(-2.45, 13)
+TY = py(-2.45, 13)
+def tower(m) = m | move(TX, TY, HB)
+_legs = [tube([(x*0.58, y*0.58, -0.02), (x*0.42, y*0.42, 1.36)], r=0.055) for (x, y) in [(-1,-1), (-1,1), (1,-1), (1,1)]]
+_ties = [box(1.02, 0.05, 0.06, at=(0, y*0.51, 0.62)) for y in [-1, 1]] + [box(0.05, 1.02, 0.06, at=(x*0.51, 0, 0.62)) for x in [-1, 1]]
+tower_legs = painted(white(tower(_legs + _ties)), 0.72) | group("tower")
+_cross = [tube([(-0.54, y*0.55, 0.16), (0.46, y*0.46, 1.24)], r=0.016) for y in [-1, 1]] + [tube([(0.54, y*0.56, 0.16), (-0.46, y*0.44, 1.24)], r=0.016) for y in [-1, 1]] + [tube([(-0.55, -0.54, 0.16), (-0.46, 0.46, 1.24)], r=0.016), tube([(-0.56, 0.54, 0.16), (-0.44, -0.46, 1.24)], r=0.016)]
+tower_cross = metal(tower(_cross)) | group("tower")
+tower_deck = wood3(tower([cyl(0.70, 0.07, segs=12, at=(0, 0, 1.38)), box(1.25, 0.09, 0.09, at=(0, 0.36, 1.32)), box(1.25, 0.09, 0.09, at=(0, -0.36, 1.32))])) | group("tower")
+_staves = [box(0.05, 0.185, 1.02, at=(0.605, 0, 1.92)) | bevel(vertical, 0.012) | rot(0, 0, 18*i) for i in range(20)]
+tower_tank = painted(grey(tower([cyl(0.60, 1.02, segs=40, at=(0, 0, 1.92))] + _staves)), 0.8) | group("tower")
+tower_hoops = metal(tower([torus(0.640, 0.018, segs=40, rings=6, at=(0, 0, z)) for z in [1.50, 1.78, 2.06, 2.34]])) | group("tower")
+tower_roof = painted(blue(tower([revolve([(0, 2.42), (0.76, 2.42), (0.77, 2.45), (0.40, 2.68), (0.09, 2.86), (0.09, 2.92), (0, 2.96)], segs=12), sphere(0.05, segs=10, rings=6, at=(0, 0, 2.99))])), 0.85) | group("tower")
+_ladder = [box(0.025, 0.025, 1.9, at=(-0.70, y, 1.42)) for y in [-0.11, 0.11]] + [cyl(0.010, 0.22, segs=8, axis=y, at=(-0.70, 0, 0.58 + 0.13*i)) for i in range(14)]
+tower_ladder = metal(tower(_ladder)) | group("tower")
+# Down pipe, flow meter and valve; and the spout that fills the locomotive.
+_pipe = [cyl(0.055, 1.36, segs=16, at=(0, 0, 0.68)), cyl(0.09, 0.05, segs=16, at=(0, 0, 1.05)), cyl(0.09, 0.05, segs=16, at=(0, 0, 0.36)), tube([(0, 0, 0.72), (0.40, 0, 0.72)], r=0.045)]
+tower_pipe = metal(tower(_pipe)) | group("tower")
+tower_meter = blue(tower([cyl(0.235, 0.16, segs=32, axis=x, at=(0.62, 0, 0.78)) | bevel(outer_rim, 0.02, segs=2), box(0.24, 0.16, 0.16, at=(0.46, 0, 0.74))])) | group("tower")
+tower_meter_face = casing(tower(cyl(0.200, 0.17, segs=32, axis=x, at=(0.622, 0, 0.78)))) | group("tower")
+tower_meter_marks = dark(tower([box(0.008, 0.012, 0.035, at=(0.709, 0, 0.165)) | rot(-120 + 24*i, 0, 0) | move(0, 0, 0.78) for i in range(11)] + [box(0.008, 0.12, 0.035, at=(0.709, 0, 0.69))])) | group("tower")
+needle = red([box(0.008, 0.016, 0.165, at=(0.718, 0, 0.055)), cyl(0.024, 0.02, segs=14, axis=x, at=(0.718, 0, 0))] | move(TX, TY, HB + 0.78)) | group("needle", pivot=(TX, TY, HB + 0.78))
+tower_wheel = red(tower([torus(0.11, 0.016, segs=20, rings=6), box(0.20, 0.018, 0.014), box(0.018, 0.20, 0.014), cyl(0.014, 0.10, segs=8, at=(0, 0, -0.04))] | rot(0, 90, 0) | move(0.16, 0, 1.18))) | group("tower")
+_spout = [tube([(0.55, 0.30, 1.60), (0.78, 0.30, 1.62), (1.00, 0.30, 1.52), (1.04, 0.30, 1.28)], r=0.05), cyl(0.075, 0.05, segs=14, axis=x, at=(0.67, 0.30, 1.61))]
+tower_spout = metal(tower(_spout)) | group("tower")
+tower_hose = dark(tower([cone(0.055, 0.075, 0.28, segs=14) | move(1.04, 0.30, 1.14), tube([(0.95, 0.30, 1.57), (0.70, 0.30, 2.05)], r=0.008)])) | group("tower")

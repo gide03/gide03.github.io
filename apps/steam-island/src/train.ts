@@ -10,6 +10,8 @@ import { RAIL_TOP, type Track } from './track';
 // Name and length of each vehicle, front to back. The models face +z, are centred, and stand on y = 0 (tools/split-train.py).
 const VEHICLES: [string, number][] = [['locomotive', 5.44], ['tender', 2.6], ['coach', 4.7], ['boxcar', 3.6]];
 const GAP = 0.04;
+export const TRAIN_LENGTH = VEHICLES.reduce((sum, [, length]) => sum + length + GAP, -GAP);
+export const NOSE = VEHICLES[0][1] / 2;   // from the middle of the locomotive, which is where the train is, to its front
 const CRANK = 0.13;       // how far the rods sit from the middle of the driving wheels
 export const CHIMNEY = new Vector3(0, 2.72, 1.25);   // top of the chimney, in the frame of the locomotive
 export const WHISTLE = new Vector3(0, 2.45, -0.2);
