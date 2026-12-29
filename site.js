@@ -6,7 +6,8 @@ const PAGE_ID = {
   h1:'Sistem Anda rumit? Saya buat jadi sederhana.',
   lead:'Saya Gidion, embedded systems engineer. Dari firmware di dalam chip sampai aplikasi di layar, saya kerjakan semuanya: mikrokontroler, embedded Linux, dan otomasi pengujian. Tim Anda mendapat satu orang yang paham seluruh sistemnya.',
   email:'Ajak saya bergabung',
-  demoH:'Coba di browser Anda', demoP:'Virtual meter menjalankan kode C sungguhan yang di-compile ke WebAssembly. Tidak perlu memasang apa pun.',
+  demoH:'Naik kereta menyusuri proyek saya', demoP:'Dunia 3D kecil di browser Anda. Setiap stasiun adalah sesuatu yang saya buat.',
+  board:'Naik kereta', direct:'Sedang buru-buru? Langsung ke stasiunnya:',
   workH:'Proyek kerja', workP:'Dari perangkat sampai sistem yang mengelolanya. Detail klien dan internal tidak ditampilkan.',
   skH:'Yang saya gunakan', skHw:'Prosesor', skSw:'Perangkat lunak', skOs:'Sistem operasi',
   skFw:'Bahasa, sisi perangkat', skTl:'Bahasa, alat dan aplikasi', skPr:'Protokol',
@@ -15,10 +16,10 @@ const PAGE_ID = {
 const PAGE_EN = {};
 document.querySelectorAll('[data-i]').forEach(e => PAGE_EN[e.dataset.i] = e.textContent);
 
-const LABELS = { en:{ role:'My role: ', demo:'Open live demo', code:'Source code' }, id:{ role:'Peran saya: ', demo:'Buka demo langsung', code:'Kode sumber' } };
+const LABELS = { en:{ role:'My role: ', code:'Source code' }, id:{ role:'Peran saya: ', code:'Kode sumber' } };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-// Projects with a demo become cards, the others become rows.
+// Projects with a demo become short links under the island, the others become rows.
 function drawCatalog(lang) {
   const say = v => typeof v === 'string' ? v : v[lang], label = LABELS[lang];
   const link = (p, k, className = '') => {
@@ -27,12 +28,8 @@ function drawCatalog(lang) {
     return a;
   };
   const picture = p => el('picture', {}, ...p.imageDark ? [el('source', { srcset:p.imageDark, media:'(prefers-color-scheme:dark)' })] : [], el('img', { src:p.image, alt:'', loading:'lazy' }));
-  document.querySelector('#cards').replaceChildren(...PROJECTS.filter(p => p.demo && !p.hidden).map(p => {
-    const shot = el('a', { href:p.demo, className:'shot', tabIndex:-1 }, ...p.image ? [picture(p)] : []);
-    shot.setAttribute('aria-hidden', 'true');
-    return el('div', { className:'card' }, shot, el('h3', { textContent:say(p.title) }), el('p', { className:'stack', textContent:say(p.stack) }),
-      ...p.text.map(x => el('p', { textContent:say(x) })), el('p', { className:'actions' }, link(p, 'demo', 'btn'), ...p.code ? [link(p, 'code', 'btn ghost')] : []));
-  }));
+  document.querySelector('#stops').replaceChildren(...PROJECTS.filter(p => p.demo && !p.hidden).map(p => el('a', { href:p.demo, className:'stop' },
+    ...p.station ? [el('span', { className:'stack', textContent:say(p.station) })] : [], el('h3', { textContent:say(p.title) }), ...p.text.map(x => el('p', { textContent:say(x) })))));
   document.querySelector('#catalog').replaceChildren(...PROJECTS.filter(p => !p.demo && !p.hidden).map(p => {
     const side = el('div', {}, el('h3', { textContent:say(p.title) }), el('p', { className:'stack', textContent:say(p.stack) }));
     if (p.role) side.append(el('p', { className:'stack', textContent:label.role + say(p.role) }));

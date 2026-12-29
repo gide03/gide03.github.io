@@ -43,9 +43,19 @@
 </section>
 
 <section id="demos" class="wrap">
-  <h2 data-i="demoH">Try it in your browser</h2>
-  <p class="sub" data-i="demoP">The virtual meter runs real C code, compiled to WebAssembly. Nothing to install.</p>
-  <div id="cards" class="cards"></div>
+  <div class="island">
+    <a class="view" href="steam-island/" tabindex="-1" aria-hidden="true"><picture>
+      <source srcset="steam-island-night.webp" media="(prefers-color-scheme:dark)">
+      <img src="steam-island.webp" alt="" width="1600" height="760">
+    </picture></a>
+    <div class="ticket">
+      <h2 data-i="demoH">Take the train through my projects</h2>
+      <p data-i="demoP">A small 3D world in your browser. Every station is something I made.</p>
+      <p class="actions"><a class="btn" href="steam-island/" data-i="board">All aboard</a></p>
+    </div>
+  </div>
+  <p class="direct" data-i="direct">In a hurry? Go straight to a station:</p>
+  <div id="stops" class="stops"></div>
 </section>
 
 <section id="work" class="wrap">
