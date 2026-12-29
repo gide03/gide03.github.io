@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { DICT, firstLang, type Lang } from './i18n';
+import { loadIsland } from './island';
+import type { StationId } from './stations';
 import { loadTrain } from './train';
 import { createWorld, type View, type World } from './world';
 
 const VIEWS: View[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
+// Each station stands for one kind of project; a station with a demo links to it.
+const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'robotics', demo: '../virtual-gimbal/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'blog' }];
 
 export function App() {
   const [lang, setLang] = useState<Lang>(firstLang);
@@ -15,13 +19,14 @@ export function App() {
   const [night, setNight] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
+  const labels = useRef<Partial<Record<StationId, HTMLElement | null>>>({});
   const t = DICT[lang];
 
   useEffect(() => {
     let gone = false, made: World | null = null;
-    loadTrain().then(assets => {
+    Promise.all([loadTrain(), loadIsland()]).then(([train, island]) => {
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, assets, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+      made = world.current = createWorld(canvas.current!, { train, island }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.setView(view);
       if (import.meta.env.DEV) Object.assign(window, { world: made });
@@ -64,6 +69,15 @@ export function App() {
           <button type="button" aria-pressed={lang === 'id'} aria-label="Bahasa Indonesia" onClick={() => setLang('id')}>ID</button>
         </div>
       </header>
+      {phase === 'running' && (
+        <nav className="stations" aria-label={t.stations}>
+          {STATIONS.map(({ id, demo }) => {
+            const inner = <><b>{t.station[id].name}</b><span>{t.station[id].project}{demo ? ' \u2192' : ''}</span></>;
+            const keep = (el: HTMLElement | null) => { labels.current[id] = el; };
+            return demo ? <a key={id} ref={keep} className="station" href={demo}>{inner}</a> : <div key={id} ref={keep} className="station">{inner}</div>;
+          })}
+        </nav>
+      )}
       {phase !== 'running' && <p className="status" role="status">{phase === 'loading' ? t.loading : t.failed}</p>}
       {phase === 'running' && (
         <section className="panel" aria-label={t.controls}>

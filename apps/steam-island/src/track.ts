@@ -1,14 +1,21 @@
-// The track: one closed loop on the flat part of the island, and a helper that pulls a cross-section along it.
+// The track: one closed loop that follows the track bed of the island model, and a helper that pulls a cross-section along it.
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
 export const HALF_GAUGE = 0.46;   // the wheels of the models touch the rail 0.41 to 0.51 from the centre
-export const RAIL_TOP = 0.26;
+export const RAIL_TOP = 0.3;       // above the track bed, which is y = 0
 
 const N = 1024;
 
-/** Distance of the track from the island centre in the direction theta. */
+// The centre line of the track bed in the model (the same numbers as in tools/build-island.py): its distance from the middle of the island
+// as a Fourier series in the model's own angle (counter-clockwise from +x, seen from above), in model units.
+const FIT = [0.38412, 0.00224, -0.00168, -0.00477, -0.00226, 0.00109, -0.00064, 0.00141, 0.00079, -0.00033, -0.00029, 0.00013, -0.00004];
+export const SCALE = 40;          // page units for one model unit (tools/build-island.py)
+
+/** Distance of the track from the island centre in the direction theta. The model's y axis is -z here, so its angle is -theta. */
 function radius(theta: number) {
-  return 9.3 + 0.7 * Math.cos(2 * theta - 0.6) + 0.35 * Math.sin(3 * theta + 1);
+  let r = FIT[0];
+  for (let k = 1; 2 * k < FIT.length; k++) r += FIT[2 * k - 1] * Math.cos(k * theta) - FIT[2 * k] * Math.sin(k * theta);
+  return r * SCALE;
 }
 
 export interface Near { /** Distance to the track; positive is away from the island centre. */ d: number; /** Where along the track. */ s: number }
@@ -74,6 +81,11 @@ export class Track {
     let k = 0;
     while (k < N - 1 && this.angle[k + 1] <= theta) k++;
     return k / N * this.length;
+  }
+
+  /** Where along the track it passes the model's angle `degrees` (counter-clockwise from +x, seen from above). */
+  atModel(degrees: number) {
+    return this.atAngle(-degrees * Math.PI / 180);
   }
 
   /** The shortest way along the track from s0 to s1, with a sign. */
