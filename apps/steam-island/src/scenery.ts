@@ -20,7 +20,7 @@ export interface Scenery {
 
 const STONE = 0xb3a691;
 
-export function buildScenery(track: Track, assets: IslandAssets): Scenery {
+export function buildScenery(track: Track, assets: IslandAssets, robotics: Group): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
   const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -77,7 +77,7 @@ export function buildScenery(track: Track, assets: IslandAssets): Scenery {
   arch.push([1.15, -0.05]);
   add(sweep(track, into + 1, out - 0.3, 24, arch), dark, group, false);
 
-  const stations = buildStations(group, track, island);
+  const stations = buildStations(group, track, island, robotics);
 
 
 
