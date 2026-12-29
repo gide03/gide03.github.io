@@ -11,6 +11,7 @@ import { flat } from './parts';
 import { buildRopeBridge } from './ropebridge';
 import { buildStations, type Station, type StationModels } from './stations';
 import { HALF_GAUGE, RAIL_TOP, sweep, type Track } from './track';
+import { buildWater } from './water';
 
 export interface Scenery {
   group: Group;        // moves with the island
@@ -82,6 +83,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
 
   addBridge(group, bridge);
   buildRopeBridge(group);
+  const water = buildWater(group, island);
   const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
 
   // Small rocks that float near the island.
@@ -128,6 +130,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     group, sky, stations: stations.list,
     update(time, dt, train) {
       stations.update(time, dt);
+      water.update(time);
       crossing.update(time, dt, train);
       for (const c of clouds) {
         c.angle += c.speed * dt;
