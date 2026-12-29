@@ -8,7 +8,7 @@ import type { EditorState } from '../lib/tree';
 import { canSwitch, isClock, writeData, writing } from './client';
 import { keyOf } from './setup';
 import { buttons, lcdText } from './sim';
-import { S, getVersion, subscribe, type LogEntry, type Note, type NoteKey, type Person, type SessionObject, type TabName } from './state';
+import { S, getVersion, subscribe, type FrameView, type LogEntry, type Note, type NoteKey, type Person, type SessionObject, type TabName } from './state';
 
 export interface WriteView { a: number; data: Data | null; guess: boolean; clock: boolean }
 export interface SessionView {
@@ -30,7 +30,7 @@ export interface Snapshot {
   presets: { name: string; client: number; on: boolean }[];
   session: SessionView | null;
   clientRev: number; drawnAt: number;
-  log: LogEntry[]; cur: number; picked: [number, number] | null; expanded: boolean; asText: boolean;
+  log: LogEntry[]; cur: number; picked: [number, number] | null; expanded: boolean; view: FrameView;
   notes: Partial<Record<NoteKey, Note>>;
   bridge: boolean; // the page listens to the bridge
   setup: {
@@ -67,7 +67,7 @@ function build(): Snapshot {
     presets:model.associations.map(a => ({ name:a.name, client:a.client, on:a === S.preset })),
     session:sessionView(),
     clientRev:S.clientRev, drawnAt:S.drawnAt,
-    log:[...S.log], cur:S.cur ? S.log.indexOf(S.cur) : -1, picked:S.picked && [...S.picked], expanded:S.expanded, asText:S.asText,
+    log:[...S.log], cur:S.cur ? S.log.indexOf(S.cur) : -1, picked:S.picked && [...S.picked], expanded:S.expanded, view:S.view,
     notes:{ ...S.notes },
     bridge:!!S.outside.stream,
     setup:{

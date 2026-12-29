@@ -135,8 +135,9 @@ code{font-family:var(--mono);font-size:.88rem;overflow-wrap:anywhere}
 .detail .write .btn{justify-self:start}
 #external{margin:1rem 0 1.2rem}#external p{max-width:46em;margin-top:.6rem}#external ol{padding-left:1.3rem;margin-top:.6rem;display:grid;gap:.6rem}
 #frameMode{margin:.9rem 0 1.1rem;justify-content:space-between}
-.switch{display:flex}.switch .chip:first-child{border-radius:4px 0 0 4px}.switch .chip:last-child{border-radius:0 4px 4px 0;border-left:0}
+.switch{display:flex}.switch .chip{border-radius:0}.switch .chip+.chip{border-left:0}.switch .chip:first-child{border-radius:4px 0 0 4px}.switch .chip:last-child{border-radius:0 4px 4px 0}
 .trace{font:.95rem/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--case);border-radius:4px;padding:.8rem 1rem;margin:0;max-height:26rem;overflow-y:auto}
+.trace i{font-style:normal;color:var(--mute)}
 .offscreen{position:fixed;top:0;left:-999px;width:1px;height:1px}
 .explain[hidden],.legend[hidden]{display:none}
 .wire{margin-top:1.8rem}.wire h3{font-size:1.2rem;margin-bottom:.7rem}

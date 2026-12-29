@@ -9,7 +9,7 @@ import { blank, dots, fromDateTime, isBox, parseValue } from '../lib/values';
 import { human } from './format';
 import { drawSetup } from './setup';
 import { closed, sample } from './sim';
-import { S, note, t, touch, type LogEntry, type SessionObject, type TabName, type Text } from './state';
+import { S, note, t, touch, type FrameView, type LogEntry, type SessionObject, type TabName, type Text } from './state';
 
 export const canSwitch = () => !!S.session && !!S.relayObj && S.session.objects.some(o => o.class === 70 && o.obis === S.relayObj!.obis && o.methods[1]);
 
@@ -230,6 +230,6 @@ export function pressRelay() {
 }
 export function setTab(name: TabName) { S.tab = name; touch(); }
 export function showLog(i: number) { openLog(S.log[i]); }
-export function setAsText(on: boolean) { S.asText = on; touch(); }
+export function setView(view: FrameView) { S.view = view; touch(); }
 export function expandLog() { S.expanded = true; touch(); }
 export function pick(i: number, j: number) { S.picked = [i, j]; touch(); }
