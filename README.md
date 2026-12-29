@@ -25,6 +25,8 @@ npm run build      # dist/ is the page, dist/<app>/ is each demo
 npm run preview    # http://localhost:5500
 ```
 
+`npm run preview:phone` serves the same on the local network, to open the site on a phone. Windows Firewall must let Node accept connections.
+
 `npm run build -- virtual-meter` rebuilds one app. To work on an app with live reload, run `npm run dev -w virtual-meter`.
 `npm run typecheck` and `npm test` run the checks of every app.
 

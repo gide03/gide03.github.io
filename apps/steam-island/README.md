@@ -31,18 +31,27 @@ With the dev server, `camera` and `controls` are on `window`, to look around fro
 ## The train model
 
 The source is one FBX file with one mesh: locomotive, tender, coach and boxcar stand side by side and share one texture.
-`tools/split-train.py` cuts it into one GLB per vehicle. Each vehicle is centred, stands on y = 0 and faces +z, at 10 times the source size.
-Every wheel, and the rod between the driving wheels on each side of the locomotive, becomes an object of its own (`wheel_N`, `rod_N`)
-with its origin at its centre, so the page can turn a wheel by the distance travelled divided by its radius.
-It also puts the chimney cap down on the chimney: in the source it floats above it.
-`tools/textures.py` turns the two PNG pictures into WebP. The source files are not in the repository (18 MB).
+The source files are not in the repository (18 MB).
+
+`tools/split-train.py` cuts the mesh into one GLB per vehicle. Each vehicle is centred, stands on y = 0 and faces +z, at 10 times the source size. It also:
+
+- makes every wheel, and the rod between the driving wheels on each side of the locomotive, an object of its own (`wheel_N`, `rod_N`)
+  with its origin at its centre, so the page can turn a wheel by the distance travelled divided by its radius;
+- gives the bodies hard edges. The source shades every edge round, which looks soft. An edge sharper than 38 degrees is now a hard edge;
+- puts the chimney cap down on the chimney: in the source it floats above it.
+
+The colour map of the source is 2048 pixels for all four vehicles, dark and soft. `tools/upscale.py` enlarges it 4 times with Real-ESRGAN
+(`realesr-general-x4v3`, about 40 seconds on a CPU) and saves it at 4096. `tools/textures.py` then adds local contrast, lightens the shadows,
+strengthens the colours and sharpens, and writes the WebP files. A phone loads the colour map at 2048.
+The enlarging makes lines crisper. It does not add detail that the source does not have: large surfaces stay plain.
 
 ```
 blender -b --factory-startup -P tools/split-train.py -- <train.fbx> public/models
-python tools/textures.py <folder with the two PNG files> public/models
+python tools/upscale.py realesr-general-x4v3.pth <basecolor.png> color-4k.png 4096     # needs torch and spandrel
+python tools/textures.py color-4k.png <normal.png> public/models                       # needs opencv and pillow
 ```
 
-Everything in `public/models/` is 600 kB.
+Everything in `public/models/` is 2.7 MB. A visitor downloads 2.3 MB of it, a phone 1.2 MB.
 
 ## What to change where
 

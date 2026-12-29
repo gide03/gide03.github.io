@@ -17,11 +17,13 @@ export interface TrainAssets { models: Group[]; colour: Texture; normal: Texture
 
 export async function loadTrain(): Promise<TrainAssets> {
   const gltf = new GLTFLoader(), pictures = new TextureLoader();
+  // A phone gets the colour map at half the size: the large one takes 85 MB of its graphics memory.
+  const small = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
   const [colour, normal, ...files] = await Promise.all([
-    pictures.loadAsync('models/train-color.webp'), pictures.loadAsync('models/train-normal.webp'),
+    pictures.loadAsync(small ? 'models/train-color-2k.webp' : 'models/train-color.webp'), pictures.loadAsync('models/train-normal.webp'),
     ...VEHICLES.map(([name]) => gltf.loadAsync(`models/${name}.glb`))
   ]);
-  for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = 8; }   // glTF texture coordinates start at the top
+  for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = 16; }   // glTF texture coordinates start at the top
   colour.colorSpace = SRGBColorSpace;
   return { models: files.map(f => f.scene), colour, normal };
 }
@@ -40,7 +42,7 @@ export class Train {
   constructor(assets: TrainAssets) {
     // The models have no tangents, so the green channel of the normal map is turned, as GLTFLoader does.
     const material = new MeshStandardMaterial({ map: assets.colour, normalMap: assets.normal, normalScale: new Vector2(1, -1), roughness: 0.72, metalness: 0.15 });
-    material.color.setScalar(1.5);   // the colour map is dark
+    material.color.setScalar(1.15);
     let behind = 0;
     VEHICLES.forEach(([, length], i) => {
       const model = assets.models[i];
