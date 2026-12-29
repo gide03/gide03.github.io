@@ -180,7 +180,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
         o.geometry.dispose();
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
       });
-      for (const t of [assets.train.colour, assets.train.normal, assets.island.colour, assets.island.normal]) t.dispose();
+      for (const t of [assets.train.colour, assets.island.colour, assets.island.normal]) t.dispose();
       renderer.dispose();
     }
   };

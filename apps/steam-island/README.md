@@ -19,7 +19,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
 | `src/App.tsx`, `src/i18n.ts`, `src/style.css` | The page, in English and Indonesian |
-| `public/models/` | The island, its big tree, the stations and the four vehicles (GLB), and a colour and a normal map for the island with its tree and for the train |
+| `public/models/` | The island, its big tree, the stations and the four vehicles (GLB), a colour and a normal map for the island with its tree, and a colour map for the train |
 | `public/draco/` | The Draco decoder of three.js (`examples/jsm/libs/draco/gltf/`), copied: the island GLB is Draco-compressed. Copy it again when three.js is updated |
 | `tools/` | How the files in `public/models/` were made |
 
@@ -50,16 +50,16 @@ The source files are not in the repository (18 MB).
 `tools/fix-tender.py` closes the holes of the tender. In the source some plates look inwards, so the page does not draw them, and the coal box has no wall
 at the end with the ladder. The script turns the faces with Hullyeah (`tools/fix-tender.hull`), gives thin plates a back, and adds the wall.
 
-The colour map of the source is 2048 pixels for all four vehicles, dark and soft. `tools/upscale.py` enlarges it 4 times with Real-ESRGAN
-(`realesr-general-x4v3`, about 40 seconds on a CPU) and saves it at 4096. `tools/textures.py` then adds local contrast, lightens the shadows,
-strengthens the colours and sharpens, and writes the WebP files. A phone loads the colour map at 2048.
-The enlarging makes lines crisper. It does not add detail that the source does not have: large surfaces stay plain.
+`tools/paint-train.py` paints all four vehicles in one livery: crimson bodies with brass lines, cream around the windows, slate roofs with a cream edge,
+charcoal frames and red spokes. The colour map of the source is not used: it was blurred, one side of the coach had no windows and one end of the boxcar no planks.
+The script gives the models new texture coordinates and colours each point of the picture by where it lies on the vehicle, so windows, planks and lines are sharp
+and both sides are equal. It writes the colour map at 4096 pixels, and at 2048 for phones. To change a colour, change it at the top of the script and run it
+again on `public/models`.
 
 ```
 blender -b --factory-startup -P tools/split-train.py -- <train.fbx> public/models
 blender -b --factory-startup -P tools/fix-tender.py -- public/models/tender.glb public/models/tender.glb <hullyeah.mjs>  # always after split-train.py
-python tools/upscale.py realesr-general-x4v3.pth <basecolor.png> color-4k.png 4096     # needs torch and spandrel
-python tools/textures.py train color-4k.png <normal.png> 2048 1 public/models         # needs opencv and pillow
+blender -b --factory-startup -P tools/paint-train.py -- public/models public/models      # last; after fix-tender.py
 ```
 
 ## The island model
@@ -76,7 +76,8 @@ The source is one FBX file (148 MB) with one mesh of 4.9 million triangles. A tr
 - it reduces the mesh to 300,000 triangles with hard edges, makes it 40 times larger with the track bed at y = 0, and writes a Draco-compressed GLB (1.9 MB).
 
 The centre line of the track was measured once from the model and is a list of numbers (`COEF` in the script, `FIT` in `src/track.ts`): keep the two the same.
-The colour map of the source is 1024 pixels. It goes through the same two tools as the train's, with a weaker grade.
+The colour map of the source is 1024 pixels. `tools/upscale.py` enlarges it 4 times with Real-ESRGAN (`realesr-general-x4v3`, about 40 seconds on a CPU) and saves it at 4096.
+`tools/textures.py` then adds local contrast, lightens the shadows, strengthens the colours and sharpens, and writes the WebP files. A phone loads the colour map at 2048.
 
 ```
 blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-full.glb
@@ -122,7 +123,7 @@ and joins all other meshes that share a material. Materials named `lamp_warm` li
 sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
 ```
 
-Everything in `public/models/` is 10.5 MB. A visitor downloads 9.4 MB of it, a phone 7.6 MB.
+Everything in `public/models/` is 9.4 MB. A visitor downloads 8.4 MB of it, a phone 7.1 MB.
 
 ## What to change where
 
@@ -130,4 +131,5 @@ Everything in `public/models/` is 10.5 MB. A visitor downloads 9.4 MB of it, a p
 - What a station's label says and where it links to: `station` in `i18n.ts` and `STATIONS` in `App.tsx`.
 - Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `MOUTH` in `tools/build-island.py` for the opening in the rock).
 - Where the level crossing is, and how early and how fast its barrier closes: the numbers at the top of `crossing.ts`.
+- The colours of the train: the top of `tools/paint-train.py`.
 - Order and spacing of the vehicles: `VEHICLES` and `GAP` in `train.ts`.
