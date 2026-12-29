@@ -4,6 +4,7 @@ import {
   type Texture
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { smallScreen } from './island';
 import { RAIL_TOP, type Track } from './track';
 
 // Name and length of each vehicle, front to back. The models face +z, are centred, and stand on y = 0 (tools/split-train.py).
@@ -17,10 +18,8 @@ export interface TrainAssets { models: Group[]; colour: Texture; normal: Texture
 
 export async function loadTrain(): Promise<TrainAssets> {
   const gltf = new GLTFLoader(), pictures = new TextureLoader();
-  // A phone gets the colour map at half the size: the large one takes 85 MB of its graphics memory.
-  const small = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
   const [colour, normal, ...files] = await Promise.all([
-    pictures.loadAsync(small ? 'models/train-color-2k.webp' : 'models/train-color.webp'), pictures.loadAsync('models/train-normal.webp'),
+    pictures.loadAsync(smallScreen() ? 'models/train-color-2k.webp' : 'models/train-color.webp'), pictures.loadAsync('models/train-normal.webp'),
     ...VEHICLES.map(([name]) => gltf.loadAsync(`models/${name}.glb`))
   ]);
   for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = 16; }   // glTF texture coordinates start at the top

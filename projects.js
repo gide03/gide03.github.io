@@ -22,8 +22,8 @@ const PROJECTS = [
     stack:"three.js, React, TypeScript, Blender",
     image:"steam-island.webp",
     text:[
-      { en:"A diorama in the browser: a steam train runs around a floating island, through a tunnel and over a stream that falls off the edge. Follow the train, ride in the cab, or switch to night. The island is built by code. The train model came as one mesh and was split into four vehicles with a Blender script.",
-      id:"Diorama di browser: kereta uap berkeliling di pulau melayang, masuk terowongan, dan melintasi sungai yang jatuh dari tepi pulau. Ikuti keretanya, naik di kabin, atau ganti ke malam. Pulaunya dibuat dengan kode. Model keretanya datang sebagai satu mesh, lalu dipisah menjadi empat kendaraan dengan skrip Blender." }
+      { en:"A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations: Robotics, Metering and Personal blog. Follow the train, ride in the cab, or switch to night. The island model came with a train fused into it, and the train model came as one mesh. Blender scripts cut the old train out and split the new one into four vehicles. The rails are drawn by code.",
+      id:"Diorama di browser: kereta uap berkeliling di pulau melayang, masuk terowongan, dan melewati tiga stasiun: Robotika, Metering, dan Blog pribadi. Ikuti keretanya, naik di kabin, atau ganti ke malam. Model pulaunya datang dengan kereta yang menyatu di dalamnya, dan model keretanya datang sebagai satu mesh. Skrip Blender membuang kereta lama dan memisah kereta baru menjadi empat kendaraan. Relnya digambar dengan kode." }
     ],
     demo:"steam-island/"
   },
