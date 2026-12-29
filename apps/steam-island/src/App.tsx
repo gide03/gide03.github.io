@@ -8,8 +8,8 @@ import { createWorld, type View, type World } from './world';
 
 const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
-// The stops of the tour, in the order in which the train reaches them. A station with a demo links to it; the others are still being made.
-const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }, { id: 'blog' }];
+// The stops of the tour, in the order in which the train reaches them. A station with a page links to it; one without is marked as still being made.
+const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }, { id: 'blog', demo: '../blog/' }];
 
 // It is day until the visitor chooses night.
 function firstNight() {
@@ -130,7 +130,7 @@ export function App() {
               </>}
             </div>
             <div className="actions">
-              {!riding && stop.demo && <a className="btn" href={stop.demo}>{t.openDemo}</a>}
+              {!riding && stop.demo && <a className="btn" href={stop.demo}>{stop.id === 'blog' ? t.openBlog : t.openDemo}</a>}
               <button type="button" className="btn main" disabled={riding} onClick={() => rideTo(next)}>{riding ? t.onTheWay : next ? t.next(t.station[STATIONS[next].id].name) : t.again(t.station[STATIONS[0].id].name)}</button>
             </div>
           </div>
