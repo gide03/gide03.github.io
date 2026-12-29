@@ -7,6 +7,7 @@ import { buildCrossing, type Passing } from './crossing';
 import { Island, TUNNEL, type IslandAssets } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
+import { buildRopeBridge } from './ropebridge';
 import { buildStations, type Station, type StationModels } from './stations';
 import { HALF_GAUGE, RAIL_TOP, sweep, type Track } from './track';
 
@@ -47,7 +48,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     return m;
   };
 
-  group.add(island.mesh);
+  group.add(island.mesh, island.tree);
 
   // Track, over the flattened rails of the model: a bed of ballast with a darker shoulder, sleepers, and two rails with a foot and a bright head.
   const two = { side: DoubleSide };
@@ -78,6 +79,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
   arch.push([1.15, -0.05]);
   add(sweep(track, into + 1, out - 0.3, 24, arch), dark, group, false);
 
+  buildRopeBridge(group);
   const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
 
   // Small rocks that float near the island.

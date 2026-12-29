@@ -7,9 +7,10 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | File | Purpose |
 |---|---|
 | `src/track.ts` | The track: one closed loop along the track bed of the island model, the point and direction at any distance along it, and `sweep`, which pulls a cross-section along it (ballast, rails, tunnel lining) |
-| `src/island.ts` | Loads the island model and its pictures, and finds the height of the ground at a point |
+| `src/island.ts` | Loads the island, its big tree and their pictures, puts the tree in its place (`TREE`), and finds the height of the ground at a point |
 | `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
 | `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters |
+| `src/ropebridge.ts` | The small rope bridge from the garden to the foot of the big tree |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, and the three views (island, follow, cab) |
@@ -17,7 +18,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
 | `src/App.tsx`, `src/i18n.ts`, `src/style.css` | The page, in English and Indonesian |
-| `public/models/` | The island and the four vehicles (GLB, no pictures inside), and a colour and a normal map for the island and for the train |
+| `public/models/` | The island, its big tree, the stations and the four vehicles (GLB), and a colour and a normal map for the island with its tree and for the train |
 | `public/draco/` | The Draco decoder of three.js (`examples/jsm/libs/draco/gltf/`), copied: the island GLB is Draco-compressed. Copy it again when three.js is updated |
 | `tools/` | How the files in `public/models/` were made |
 
@@ -45,6 +46,9 @@ The source files are not in the repository (18 MB).
 - gives the bodies hard edges. The source shades every edge round, which looks soft. An edge sharper than 38 degrees is now a hard edge;
 - puts the chimney cap down on the chimney: in the source it floats above it.
 
+`tools/fix-tender.py` closes the holes of the tender. In the source some plates look inwards, so the page does not draw them, and the coal box has no wall
+at the end with the ladder. The script turns the faces with Hullyeah (`tools/fix-tender.hull`), gives thin plates a back, and adds the wall.
+
 The colour map of the source is 2048 pixels for all four vehicles, dark and soft. `tools/upscale.py` enlarges it 4 times with Real-ESRGAN
 (`realesr-general-x4v3`, about 40 seconds on a CPU) and saves it at 4096. `tools/textures.py` then adds local contrast, lightens the shadows,
 strengthens the colours and sharpens, and writes the WebP files. A phone loads the colour map at 2048.
@@ -52,6 +56,7 @@ The enlarging makes lines crisper. It does not add detail that the source does n
 
 ```
 blender -b --factory-startup -P tools/split-train.py -- <train.fbx> public/models
+blender -b --factory-startup -P tools/fix-tender.py -- public/models/tender.glb public/models/tender.glb <hullyeah.mjs>  # always after split-train.py
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.png> color-4k.png 4096     # needs torch and spandrel
 python tools/textures.py train color-4k.png <normal.png> 2048 1 public/models         # needs opencv and pillow
 ```
@@ -77,6 +82,7 @@ blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-ful
 blender -b --factory-startup -P tools/cut-station.py -- island-full.glb public/models/island.glb      # always after build-island.py
 blender -b --factory-startup -P tools/fix-bridge.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
 blender -b --factory-startup -P tools/cut-crossing.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
+blender -b --factory-startup -P tools/cut-tree.py -- public/models/island.glb public/models/island-color-2k.webp public/models/island.glb public/models/tree.glb  # last, and once
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
 python tools/textures.py island island-4k.png <normal.jpg> 1024 0.45 public/models
 ```
@@ -88,6 +94,11 @@ the ground with grass. The three models below stand there. Names after the files
 and slopes the ground up to the deck. It stops without writing when the bridge is joined already.
 
 `tools/cut-crossing.py` takes the old level crossing out: its post, cross and barrier were melted into one lump. `src/crossing.ts` builds the new one.
+
+`tools/cut-tree.py` takes the big tree out of `island.glb` and saves it as `tree.glb`, with its origin at the foot of the trunk. In the source, tree and ground are
+one surface: the script follows the colour of bark from the trunk along the roots, closes the ground with grass, and lets the roots reach into it.
+The texture fades to the colour of the ground at the ends of the roots; those triangles take the colour of the nearest clean bark.
+The script also takes out the small rope bridge that was melted into the trunk. `src/ropebridge.ts` builds the new one. A second run on the same island finds no trunk and stops.
 
 ## The station models
 
@@ -105,7 +116,7 @@ and joins all other meshes that share a material. Materials named `lamp_warm` li
 sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
 ```
 
-Everything in `public/models/` is 10.2 MB. A visitor downloads 9.1 MB of it, a phone 7.3 MB.
+Everything in `public/models/` is 10.2 MB. A visitor downloads 9.2 MB of it, a phone 7.4 MB.
 
 ## What to change where
 
