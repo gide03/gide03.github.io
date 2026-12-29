@@ -74,12 +74,16 @@ The colour map of the source is 1024 pixels. It goes through the same two tools 
 ```
 blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-full.glb
 blender -b --factory-startup -P tools/cut-station.py -- island-full.glb public/models/island.glb      # always after build-island.py
+blender -b --factory-startup -P tools/fix-bridge.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
 python tools/textures.py island island-4k.png <normal.jpg> 1024 0.45 public/models
 ```
 
 `tools/cut-station.py` takes the station that is part of the source (platform, shelter, lamp, tower, robot arm) out of `island.glb` and closes the ground
 with grass. The robotics station below stands there.
+
+`tools/fix-bridge.py` joins the wooden bridge to the land. In the source its ends hang in the air. The script lowers the bridge, shortens its posts
+and slopes the ground up to the deck. It stops without writing when the bridge is joined already.
 
 ## The robotics station
 

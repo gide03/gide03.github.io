@@ -11,6 +11,7 @@ The published site is the build output in `dist/`.
 | `virtual-*.webp`, `steam-island.webp` | Pictures for the demo cards, 5:3 |
 | `apps/virtual-meter/` | DLMS/COSEM meter demo |
 | `apps/steam-island/` | Steam train diorama on a floating island, in three.js |
+| `docs/3d-tools.md` | The 3D tools (Blender, Sculta, Hullyeah, BoneDry): which one to use, and how to run it |
 | `scripts/build.mjs` | Builds everything into `dist/` |
 | `scripts/vite.app.mjs` | Vite settings shared by the apps: React, React Compiler, relative links |
 
