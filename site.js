@@ -3,9 +3,9 @@
 // Indonesian page text. The English text is in index.html, matched by data-i.
 const PAGE_ID = {
   skip:'Langsung ke isi', navDemos:'Demo', navWork:'Pekerjaan', navSkills:'Keahlian', navContact:'Kontak',
-  h1:'Saya membangun sistem embedded, dari firmware sampai aplikasinya.',
-  lead:'Saya Gidion, embedded systems engineer. Saya menulis firmware untuk mikrokontroler dan embedded Linux, serta membuat otomasi pengujian dan aplikasi di sekitarnya.',
-  email:'Kirim email',
+  h1:'Sistem Anda rumit? Saya buat jadi sederhana.',
+  lead:'Saya Gidion, embedded systems engineer. Dari firmware di dalam chip sampai aplikasi di layar, saya kerjakan semuanya: mikrokontroler, embedded Linux, dan otomasi pengujian. Tim Anda mendapat satu orang yang paham seluruh sistemnya.',
+  email:'Ajak saya bergabung',
   demoH:'Coba di browser Anda', demoP:'Virtual meter menjalankan kode C sungguhan yang di-compile ke WebAssembly. Tidak perlu memasang apa pun.',
   workH:'Proyek kerja', workP:'Dari perangkat sampai sistem yang mengelolanya. Detail klien dan internal tidak ditampilkan.',
   skH:'Yang saya gunakan', skHw:'Prosesor', skSw:'Perangkat lunak', skOs:'Sistem operasi',
