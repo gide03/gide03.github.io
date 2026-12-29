@@ -13,6 +13,7 @@ The published site is the build output in `dist/`.
 | `apps/virtual-pju/` | Street light mesh demo |
 | `apps/virtual-gimbal/` | Camera gimbal demo: sensor fusion and control, made for a phone |
 | `apps/steam-island/` | Steam train diorama on a floating island, in three.js |
+| `docs/3d-tools.md` | The 3D tools (Blender, Sculta, Hullyeah, BoneDry): which one to use, and how to run it |
 | `scripts/build.mjs` | Builds everything into `dist/` |
 | `scripts/vite.app.mjs` | Vite settings shared by the apps: React, React Compiler, relative links |
 
