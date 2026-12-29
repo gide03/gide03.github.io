@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DICT, firstLang, type Lang } from './i18n';
+import { loadBridge } from './bridge';
 import { loadIsland } from './island';
 import { loadStations, type StationId } from './stations';
 import { loadTrain } from './train';
@@ -24,9 +25,9 @@ export function App() {
 
   useEffect(() => {
     let gone = false, made: World | null = null;
-    Promise.all([loadTrain(), loadIsland(), loadStations()]).then(([train, island, stations]) => {
+    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge()]).then(([train, island, stations, bridge]) => {
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, { train, island, stations }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches }, id => labels.current[id] ?? null);
+      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.setView(view);
       if (import.meta.env.DEV) Object.assign(window, { world: made });

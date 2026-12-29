@@ -4,6 +4,7 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, PointsMaterial, Shape, Vector3
 } from 'three';
 import { buildCrossing, type Passing } from './crossing';
+import { addBridge } from './bridge';
 import { Island, TUNNEL, type IslandAssets } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
@@ -22,7 +23,7 @@ export interface Scenery {
 
 const STONE = 0xb3a691;
 
-export function buildScenery(track: Track, assets: IslandAssets, models: StationModels): Scenery {
+export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
   const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -79,6 +80,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
   arch.push([1.15, -0.05]);
   add(sweep(track, into + 1, out - 0.3, 24, arch), dark, group, false);
 
+  addBridge(group, bridge);
   buildRopeBridge(group);
   const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
 
