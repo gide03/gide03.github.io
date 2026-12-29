@@ -1,0 +1,12 @@
+{
+  "name": "virtual-gimbal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:phone": "node scripts/dev-phone.mjs",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/gimbal.mjs"
+  }
+}

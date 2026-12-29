@@ -9,7 +9,7 @@
 const PROJECTS = [
   {
     title:"Virtual meter",
-    stack:"C, WebAssembly, JavaScript, DLMS/COSEM",
+    stack:"C, WebAssembly, React, DLMS/COSEM",
     image:"virtual-meter-light.webp", imageDark:"virtual-meter-dark.webp",
     text:[
       { en:"A working electricity meter. Its DLMS/COSEM server and client are the Gurux C stack, so the login, the access rights and the frames are real. Edit its objects and follow every frame field by field.",
@@ -18,9 +18,29 @@ const PROJECTS = [
     demo:"virtual-meter/"
   },
   {
+    title:"Virtual gimbal",
+    stack:{ en:"C, WebAssembly, React, three.js, control systems", id:"C, WebAssembly, React, three.js, sistem kontrol" },
+    image:"virtual-gimbal.webp",
+    text:[
+      { en:"Open it on your phone and your phone becomes the handle of a camera gimbal. A filter turns the noisy motion sensors into an angle, and a PID loop keeps the camera level while you shake it. Tune the gains and watch the step response. The sensors and the control code are real, the motors are simulated.",
+      id:"Buka di HP, dan HP Anda menjadi gagang gimbal kamera. Filter mengubah sensor gerak yang berderau menjadi sudut, dan loop PID menjaga kamera tetap datar saat Anda menggoyangnya. Atur gain-nya dan lihat step response-nya. Sensor dan kode kontrolnya sungguhan, motornya disimulasikan." }
+    ],
+    demo:"virtual-gimbal/"
+  },
+  {
+    title:{ en:"Steam island", id:"Pulau kereta uap" },
+    stack:"three.js, React, TypeScript, Blender",
+    image:"steam-island.webp",
+    text:[
+      { en:"A diorama in the browser: a steam train runs around a floating island, through a tunnel and over a stream that falls off the edge. Follow the train, ride in the cab, or switch to night. The island is built by code. The train model came as one mesh and was split into four vehicles with a Blender script.",
+      id:"Diorama di browser: kereta uap berkeliling di pulau melayang, masuk terowongan, dan melintasi sungai yang jatuh dari tepi pulau. Ikuti keretanya, naik di kabin, atau ganti ke malam. Pulaunya dibuat dengan kode. Model keretanya datang sebagai satu mesh, lalu dipisah menjadi empat kendaraan dengan skrip Blender." }
+    ],
+    demo:"steam-island/"
+  },
+  {
     hidden:true,
     title:{ en:"Smart street light network", id:"Jaringan lampu jalan pintar" },
-    stack:"C, RF mesh, WebAssembly, JavaScript",
+    stack:"C, RF mesh, WebAssembly, React",
     image:"virtual-pju.webp",
     text:[
       { en:"24 street light nodes run the same firmware and form their own RF mesh. Cut a pole's power or break its lamp, and watch the network find a new route and report the fault. The radio is simulated.",
