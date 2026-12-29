@@ -26,6 +26,8 @@ export interface SessionObject {
 export interface Session { client: number; wrapper: boolean; name: string; objects: SessionObject[]; sel: SessionObject | null }
 export interface Person extends Association { was?: number }
 export type TabName = 'Client' | 'Setup';
+// How the frame log shows an exchange: labelled fields, plain TX and RX lines, or XML.
+export type FrameView = 'fields' | 'text' | 'xml';
 
 export const S = {
   lang:'en' as Lang,
@@ -40,7 +42,7 @@ export const S = {
   preset:null as Association | null,
   form:{ client:'', mode:'hdlc', auth:'none', pass:'' }, // the login form
   log:[] as LogEntry[], cur:null as LogEntry | null, picked:null as [number, number] | null, expanded:false,
-  asText:false, // plain TX and RX lines instead of the translator
+  view:'fields' as FrameView,
   notes:{} as Partial<Record<NoteKey, Note>>, // status lines
   clientRev:0, drawnAt:0, // counts the redraws of the client tab, which reset what was typed in the write form
 

@@ -26,6 +26,7 @@ Run these from the root of the repository:
 | `src/meter/setup.ts` | Meter setup: associations, objects, open and save |
 | `src/lib/model.ts` | Meter file checks, A-XDR encoding, example meters. Format: [MODEL.md](MODEL.md) |
 | `src/lib/frames.ts` | Splits HDLC and TCP wrapper frames into labelled fields |
+| `src/lib/xml.ts` | Translates frames to XML, with the tags of the Gurux DLMS translator |
 | `src/lib/tree.ts`, `values.ts` | State of the tree and text editor for array and structure values |
 | `src/components/` | One file per part of the page: meter, client tab, frame log, setup tab, value editor |
 | `public/bridge.js` | Optional Node.js program that gives the meter a TCP port |
