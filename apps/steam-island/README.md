@@ -9,7 +9,8 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/track.ts` | The track: one closed loop along the track bed of the island model, the point and direction at any distance along it, and `sweep`, which pulls a cross-section along it (ballast, rails, tunnel lining) |
 | `src/island.ts` | Loads the island model and its pictures, and finds the height of the ground at a point |
 | `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
-| `src/stations.ts` | The three stations: a name board each, the robotics station with its moving robot arm and dish, an electricity meter that counts, a notice board and a post box |
+| `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters, quill |
+| `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, and the three views (island, follow, cab) |
 | `src/sound.ts` | The whistle, made with the Web Audio API |
@@ -75,31 +76,41 @@ The colour map of the source is 1024 pixels. It goes through the same two tools 
 blender -b --factory-startup -P tools/build-island.py -- <island.fbx> island-full.glb
 blender -b --factory-startup -P tools/cut-station.py -- island-full.glb public/models/island.glb      # always after build-island.py
 blender -b --factory-startup -P tools/fix-bridge.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
+blender -b --factory-startup -P tools/cut-crossing.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
 python tools/textures.py island island-4k.png <normal.jpg> 1024 0.45 public/models
 ```
 
-`tools/cut-station.py` takes the station that is part of the source (platform, shelter, lamp, tower, robot arm) out of `island.glb` and closes the ground
-with grass. The robotics station below stands there.
+`tools/cut-station.py` takes the stations that are part of the source (two stations with platforms, and the garden by the bridge) out of `island.glb` and closes
+the ground with grass. The three models below stand there. Names after the files cut only those: `robotics`, `metering`, `blog`.
 
 `tools/fix-bridge.py` joins the wooden bridge to the land. In the source its ends hang in the air. The script lowers the bridge, shortens its posts
 and slopes the ground up to the deck. It stops without writing when the bridge is joined already.
 
-## The robotics station
+`tools/cut-crossing.py` takes the old level crossing out: its post, cross and barrier were melted into one lump. `src/crossing.ts` builds the new one.
 
-`tools/robot-station.sculta` is the source of `robot-station.glb`: a script for [Sculta](https://github.com/wrong-nebula/sculta). It has no textures;
-colours are in the materials and the corners. Its origin is the middle of the track, and its platforms follow the curve of the track.
-The nodes `dish` and `turn` turn around y; `upper`, `fore` and `hand` turn around z. The page joins all other meshes that share a material.
+## The station models
+
+Each station is a script for [Sculta](https://github.com/wrong-nebula/sculta). The models have no textures; colours are in the materials and the corners.
+The origin of each is the middle of the track, and its platforms follow the curve of the track. The page moves the nodes named here
+and joins all other meshes that share a material. Materials named `lamp_warm` light up at night.
+
+| Script | Model | What stands there | Nodes that move |
+|---|---|---|---|
+| `robot-station.sculta` | `robot-station.glb` | Solar shelter, control tower, robot arm | `dish` and `turn` around y; `upper`, `fore` and `hand` around z |
+| `metering-station.sculta` | `metering-station.glb` | Smart meter, old meter with a disc, meter house, power pole, shelter, water tower with a flow meter | `disc` around y, `needle` around x. The page lays the counting display on `lcd`; the material `pulse_red` flashes |
+| `blog-station.sculta` | `blog-station.glb` | Pergola with a writer's desk, board with posts, letter box, flower beds, a bench like an open book, ink pot | `quill` around x |
 
 ```
-sculta eval --strict --scene --out public/models/robot-station.glb tools/robot-station.sculta
+sculta eval --strict --scene --out public/models/blog-station.glb tools/blog-station.sculta      # the same for the other two
 ```
 
-Everything in `public/models/` is 7.8 MB. A visitor downloads 6.7 MB of it, a phone 4.9 MB.
+Everything in `public/models/` is 9.6 MB. A visitor downloads 8.5 MB of it, a phone 6.7 MB.
 
 ## What to change where
 
-- Where a station is, where its name board and its own thing stand, and what the board says: `PLACES` in `stations.ts`. The robotics model: `ROBOTICS`.
+- Where a station is, where its name board and its model stand, and what the board says: `PLACES` in `stations.ts`.
 - What a station's label says and where it links to: `station` in `i18n.ts` and `STATIONS` in `App.tsx`.
 - Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `MOUTH` in `tools/build-island.py` for the opening in the rock).
+- Where the level crossing is, and how early and how fast its barrier closes: the numbers at the top of `crossing.ts`.
 - Order and spacing of the vehicles: `VEHICLES` and `GAP` in `train.ts`.

@@ -3,10 +3,10 @@ import { ACESFilmicToneMapping, Color, DirectionalLight, Group, HemisphereLight,
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BOTTOM, RADIUS, TOP, TUNNEL, type IslandAssets } from './island';
 import { buildScenery } from './scenery';
-import type { StationId } from './stations';
+import type { StationId, StationModels } from './stations';
 import { whistle as playWhistle } from './sound';
 import { Track } from './track';
-import { CHIMNEY, Smoke, Train, WHISTLE, type TrainAssets } from './train';
+import { CHIMNEY, NOSE, Smoke, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
 
 export type View = 'orbit' | 'chase' | 'cab';
 export interface World {
@@ -22,7 +22,7 @@ const DAY = { sky: new Color(0xd6ecff), ground: new Color(0xb3a78f), sun: new Co
 const NIGHT = { sky: new Color(0x3c518c), ground: new Color(0x1b1d2b), sun: new Color(0x9db9ff) };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-export interface Assets { train: TrainAssets; island: IslandAssets; robotics: Group }
+export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels }
 
 /** `label` gives the page element that names a station; the world keeps it over the station. */
 export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { night: boolean; calm: boolean }, label: (id: StationId) => HTMLElement | null): World {
@@ -43,7 +43,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   sun.shadow.normalBias = 0.06;
   scene.add(hemi, sun);
 
-  const track = new Track(), scenery = buildScenery(track, assets.island, assets.robotics), train = new Train(assets.train), smoke = new Smoke();
+  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations), train = new Train(assets.train), smoke = new Smoke();
   const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
@@ -115,7 +115,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       puffAt = 0; idle = 0;
     }
     smoke.update(dt);
-    scenery.update(time, dt);
+    scenery.update(time, dt, { front: s + NOSE, length: TRAIN_LENGTH, speed });
 
     if (night !== nightWant) {
       night += Math.sign(nightWant - night) * Math.min(Math.abs(nightWant - night), dt * 1.2);
