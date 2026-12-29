@@ -8,10 +8,15 @@ import { whistle as playWhistle } from './sound';
 import { Track } from './track';
 import { CHIMNEY, NOSE, Smoke, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
 
-export type View = 'orbit' | 'chase' | 'cab';
+/** 'tour' looks at the train from outside the island: close at a station, from further away on the ride. */
+export type View = 'tour' | 'orbit' | 'chase' | 'cab';
 export interface World {
   /** Speed in track units per second. */
   setSpeed(v: number): void;
+  /** Drives forward to a station and stops there. Calls `arrived` once, unless something else moves the train first. */
+  goTo(id: StationId, arrived: () => void): void;
+  /** Height in pixels that the page covers at the bottom; the tour view keeps the train above it. */
+  setCover(px: number): void;
   setView(v: View): void;
   setNight(on: boolean): void;
   whistle(): void;
@@ -20,12 +25,15 @@ export interface World {
 
 const DAY = { sky: new Color(0xd6ecff), ground: new Color(0xb3a78f), sun: new Color(0xfff0d8) };
 const NIGHT = { sky: new Color(0x3c518c), ground: new Color(0x1b1d2b), sun: new Color(0x9db9ff) };
+const CRUISE = 6.5, GAIN = 2.2, BRAKE = 1.8;     // a ride between two stations: top speed, and how fast it speeds up and slows down
+const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour camera: how far outside the track, and how high
+const AIM: Record<StationId, number> = { metering: 0, robotics: 2.6, blog: 0 };   // where the tour camera looks at a station, ahead of the train: the robot arm stands there
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels; bridge: Group }
 
 /** `label` gives the page element that names a station; the world keeps it over the station. */
-export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { night: boolean; calm: boolean }, label: (id: StationId) => HTMLElement | null): World {
+export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { night: boolean; calm: boolean; at: StationId }, label: (id: StationId) => HTMLElement | null): World {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -58,12 +66,18 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   controls.maxPolarAngle = Math.PI * 0.72;
   controls.autoRotate = !start.calm;
   controls.autoRotateSpeed = 0.45;
-  const stopTurning = () => { controls.autoRotate = false; };
+  const stopTurning = () => {
+    controls.autoRotate = false;
+    if (view === 'tour') held = true;
+  };
   controls.addEventListener('start', stopTurning);
 
-  let view: View = 'orbit', want = 3, speed = 0, s = scenery.stations[0].s, night = start.night ? 1 : 0, nightWant = night, puffAt = 0, idle = 0;
+  const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
+  let goal: { s: number; arrived: () => void } | null = null, held = false, ride = 0, cover = 0, stop = start.at, aim = AIM[stop];   // held: the visitor turned the tour camera by hand
+  let view: View = 'orbit', want = 0, speed = 0, s = place(start.at), night = start.night ? 1 : 0, nightWant = night, puffAt = 0, idle = 0;
   let last = performance.now(), time = 0, frame = 0, width = 0, height = 0;
-  const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3();
+  const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3(), look = new Vector3();
+  const middleOfIsland = controls.target.clone();
 
   function applyNight(k: number) {
     hemi.color.lerpColors(DAY.sky, NIGHT.sky, k);
@@ -88,7 +102,35 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   function lens() {
     const wide = view === 'cab' ? 64 : 42;
     camera.fov = width < height ? Math.min(82, wide * (height / width) ** 0.75) : wide;   // a tall screen needs a wider view to show the whole island
+    if (view === 'tour' && cover) camera.setViewOffset(width, height, 0, Math.min(cover, height * 0.6) / 2, width, height); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+  }
+
+  /** Moves the train towards the goal: it speeds up, keeps its speed, and brakes in time to stop there. */
+  function drive(dt: number) {
+    if (!goal) return;
+    const left = goal.s - s, limit = Math.max(0.12, Math.min(CRUISE, Math.sqrt(2 * BRAKE * Math.max(0, left))));
+    speed = Math.min(limit, speed + GAIN * dt);
+    if (left > speed * dt) { s += speed * dt; return; }
+    const { arrived } = goal;
+    s = goal.s; speed = 0; goal = null;
+    arrived();
+  }
+
+  /** The tour camera. `jump` puts it in its place at once. */
+  function follow(dt: number, jump = false) {
+    ride += ((goal ? 1 : 0) - ride) * (jump ? 1 : 1 - Math.exp(-dt * 1.1));
+    aim += ((goal ? 0 : AIM[stop]) - aim) * (jump ? 1 : 1 - Math.exp(-dt * 1.6));
+    track.tangent(s + aim, dir);
+    outward.set(dir.z, 0, -dir.x);
+    track.point(s + aim, 0, 1.4, a);
+    b.copy(a).addScaledVector(outward, mix(PARKED.out, RIDE.out, ride)).addScaledVector(dir, 2.5);
+    b.y += mix(PARKED.up, RIDE.up, ride);
+    const k = jump ? 1 : 1 - Math.exp(-dt * 2.6);
+    camera.position.lerp(b, k);
+    look.lerp(a, k);
+    controls.target.copy(look);     // a drag starts from here
+    camera.lookAt(look);
   }
 
   function tick(now: number) {
@@ -97,9 +139,12 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     last = now; time += dt;
     resize();
 
-    speed += (want - speed) * Math.min(1, dt * 1.4);
-    if (Math.abs(speed) < 0.005 && want === 0) speed = 0;
-    s += speed * dt;
+    if (goal) drive(dt);
+    else {
+      speed += (want - speed) * Math.min(1, dt * 1.4);
+      if (Math.abs(speed) < 0.005 && want === 0) speed = 0;
+      s += speed * dt;
+    }
     island.position.y = 0.3 * Math.sin(time * 0.45);
     train.place(track, s);
     island.updateMatrixWorld(true);
@@ -122,7 +167,8 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       applyNight(night);
     }
 
-    if (view === 'orbit') controls.update();
+    if (view === 'orbit' || (view === 'tour' && held && !goal)) controls.update();
+    else if (view === 'tour') follow(dt);
     else if (view === 'chase') {
       train.locomotive.getWorldPosition(a);
       outward.set(dir.z, 0, -dir.x);
@@ -154,14 +200,22 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   if (import.meta.env.DEV) Object.assign(window, { camera, controls, train, track, scenery });   // for looking around from the console
   return {
-    setSpeed(v) { want = v; },
+    setSpeed(v) { want = v; goal = null; },
+    goTo(id, arrived) {
+      const L = track.length, left = ((place(id) - s) % L + L) % L;
+      want = 0; held = false; stop = id;
+      goal = { s: left > L - 0.05 ? s : s + left, arrived };
+    },
+    setCover(px) { cover = px; if (width) lens(); },
     setView(v) {
       if (v === view) return;
       if (view === 'orbit') orbitFrom.copy(camera.position);
       view = v;
-      controls.enabled = v === 'orbit';
+      controls.enabled = v === 'orbit' || v === 'tour';
+      held = false;
       lens();
-      if (v === 'orbit') { camera.position.copy(orbitFrom); controls.update(); }
+      if (v === 'orbit') { controls.target.copy(middleOfIsland); camera.position.copy(orbitFrom); controls.update(); }
+      if (v === 'tour') { controls.autoRotate = false; follow(0, true); }
     },
     setNight(on) { nightWant = on ? 1 : 0; },
     whistle() {

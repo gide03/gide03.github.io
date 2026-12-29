@@ -10,12 +10,15 @@ const en = {
   controls: 'Train controls',
   speed: 'Speed', kmh: 'km/h', stop: 'Stop', go: 'Go',
   view: 'View', views: { orbit: 'Island', chase: 'Follow', cab: 'Cab' },
-  night: 'Night', whistle: 'Whistle',
-  stations: 'Stations',
+  sky: 'Sky', day: 'Day', night: 'Night', whistle: 'Whistle',
+  stations: 'Stations', tour: 'Tour of the stations',
+  heading: (name: string) => `On the way to ${name}`, enjoy: 'Enjoy the ride. The train stops by itself.', onTheWay: 'On the way…',
+  next: (name: string) => `Next: ${name} \u2192`, again: (name: string) => `Back to ${name} \u2192`,
+  openDemo: 'Open the demo', ongoing: 'Ongoing', explore: 'Explore freely', back2tour: 'Station tour',
   station: {
-    robotics: { name: 'Robotics', project: 'Virtual gimbal' },
-    metering: { name: 'Metering', project: 'Virtual meter' },
-    blog: { name: 'Personal blog', project: 'Coming soon' }
+    metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'A smart electricity meter in your browser. Log in, read its values, and see every DLMS/COSEM frame explained.' },
+    robotics: { name: 'Robotics', project: 'Ongoing', title: 'Robotics', about: 'Robots and control systems. This station is still being built.' },
+    blog: { name: 'Personal blog', project: 'Ongoing', title: 'Personal blog', about: 'Notes on what I make and learn. This station is still being built.' }
   }
 };
 
@@ -30,12 +33,15 @@ const id: Dict = {
   controls: 'Kendali kereta',
   speed: 'Kecepatan', kmh: 'km/jam', stop: 'Berhenti', go: 'Jalan',
   view: 'Tampilan', views: { orbit: 'Pulau', chase: 'Ikuti', cab: 'Kabin' },
-  night: 'Malam', whistle: 'Peluit',
-  stations: 'Stasiun',
+  sky: 'Langit', day: 'Siang', night: 'Malam', whistle: 'Peluit',
+  stations: 'Stasiun', tour: 'Tur stasiun',
+  heading: name => `Menuju ${name}`, enjoy: 'Nikmati perjalanannya. Kereta berhenti sendiri.', onTheWay: 'Dalam perjalanan…',
+  next: name => `Berikutnya: ${name} \u2192`, again: name => `Kembali ke ${name} \u2192`,
+  openDemo: 'Buka demo', ongoing: 'Sedang dikerjakan', explore: 'Jelajah bebas', back2tour: 'Tur stasiun',
   station: {
-    robotics: { name: 'Robotika', project: 'Virtual gimbal' },
-    metering: { name: 'Metering', project: 'Virtual meter' },
-    blog: { name: 'Blog pribadi', project: 'Segera hadir' }
+    metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'Meter listrik pintar di browser. Login, baca nilainya, dan lihat penjelasan setiap frame DLMS/COSEM.' },
+    robotics: { name: 'Robotika', project: 'Sedang dikerjakan', title: 'Robotika', about: 'Robot dan sistem kendali. Stasiun ini masih dibangun.' },
+    blog: { name: 'Blog pribadi', project: 'Sedang dikerjakan', title: 'Blog pribadi', about: 'Catatan tentang yang saya buat dan pelajari. Stasiun ini masih dibangun.' }
   }
 };
 
