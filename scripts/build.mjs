@@ -14,7 +14,7 @@ if (unknown.length) { console.error('No such app: ' + unknown.join(', ')); proce
 
 if (apps === all) rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
-const page = /\.(html|css|js|svg|webp)$/;
+const page = /\.(html|css|js|svg|png|webp)$/;
 for (const f of readdirSync(root)) if ((page.test(f) || f === '.nojekyll') && f !== 'bs-config.js') cpSync(join(root, f), join(dist, f));
 for (const a of apps) execSync('npm run build -w ' + a, { cwd: root, stdio: 'inherit' });
 console.log('Built into dist/: the portfolio page and ' + apps.join(', '));
