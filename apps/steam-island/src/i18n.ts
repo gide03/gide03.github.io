@@ -17,7 +17,7 @@ const en = {
   openDemo: 'Open the demo', ongoing: 'Ongoing', explore: 'Explore freely', back2tour: 'Station tour',
   station: {
     metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'A smart electricity meter in your browser. Log in, read its values, and see every DLMS/COSEM frame explained.' },
-    robotics: { name: 'Robotics', project: 'Ongoing', title: 'Robotics', about: 'Robots and control systems. This station is still being built.' },
+    robotics: { name: 'Robotics', project: 'Particle filter', title: 'Particle Filter', about: 'A robot that has lost its position finds it again with wheel encoders and a camera. Kidnap it and watch it search.' },
     blog: { name: 'Personal blog', project: 'Ongoing', title: 'Personal blog', about: 'Notes on what I make and learn. This station is still being built.' }
   }
 };
@@ -40,7 +40,7 @@ const id: Dict = {
   openDemo: 'Buka demo', ongoing: 'Sedang dikerjakan', explore: 'Jelajah bebas', back2tour: 'Tur stasiun',
   station: {
     metering: { name: 'Metering', project: 'Virtual meter', title: 'Virtual Meter', about: 'Meter listrik pintar di browser. Login, baca nilainya, dan lihat penjelasan setiap frame DLMS/COSEM.' },
-    robotics: { name: 'Robotika', project: 'Sedang dikerjakan', title: 'Robotika', about: 'Robot dan sistem kendali. Stasiun ini masih dibangun.' },
+    robotics: { name: 'Robotika', project: 'Particle filter', title: 'Particle Filter', about: 'Robot yang kehilangan posisinya menemukannya kembali dengan encoder roda dan kamera. Culik robotnya dan lihat ia mencari.' },
     blog: { name: 'Blog pribadi', project: 'Sedang dikerjakan', title: 'Blog pribadi', about: 'Catatan tentang yang saya buat dan pelajari. Stasiun ini masih dibangun.' }
   }
 };

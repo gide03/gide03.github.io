@@ -6,7 +6,7 @@ const PAGE_ID = {
   h1:'Saya membangun sistem embedded, dari firmware sampai aplikasinya.',
   lead:'Saya Gidion, embedded systems engineer. Saya menulis firmware untuk mikrokontroler dan embedded Linux, serta membuat otomasi pengujian dan aplikasi di sekitarnya.',
   email:'Kirim email',
-  demoH:'Coba di browser Anda', demoP:'Kode C sungguhan, di-compile ke WebAssembly. Tidak perlu memasang apa pun.',
+  demoH:'Coba di browser Anda', demoP:'Virtual meter menjalankan kode C sungguhan yang di-compile ke WebAssembly. Tidak perlu memasang apa pun.',
   workH:'Proyek kerja', workP:'Dari perangkat sampai sistem yang mengelolanya. Detail klien dan internal tidak ditampilkan.',
   skH:'Yang saya gunakan', skHw:'Prosesor', skSw:'Perangkat lunak', skOs:'Sistem operasi',
   skFw:'Bahasa, sisi perangkat', skTl:'Bahasa, alat dan aplikasi', skPr:'Protokol',

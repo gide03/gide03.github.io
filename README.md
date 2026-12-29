@@ -8,11 +8,13 @@ The published site is the build output in `dist/`.
 | `index.html`, `style.css` | Portfolio page, with the English text. Static, no build |
 | `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a card |
 | `site.js` | Indonesian page text, language switch, draws the catalog |
-| `virtual-*.webp`, `steam-island.webp` | Pictures for the demo cards, 5:3 |
+| `virtual-*.webp`, `steam-island.webp`, `particle-filter.webp` | Pictures for the demo cards, 5:3 |
 | `apps/virtual-meter/` | DLMS/COSEM meter demo |
 | `apps/virtual-pju/` | Street light mesh demo |
 | `apps/virtual-gimbal/` | Camera gimbal demo: sensor fusion and control, made for a phone |
 | `apps/steam-island/` | Steam train diorama on a floating island, in three.js |
+| `apps/particle-filter/` | Particle filter demo: a robot finds its position with encoders and a camera |
+| `apps/blog/` | Blog in Markdown. How to add a post: `apps/blog/README.md` |
 | `docs/3d-tools.md` | The 3D tools (Blender, Sculta, Hullyeah, BoneDry): which one to use, and how to run it |
 | `scripts/build.mjs` | Builds everything into `dist/` |
 | `scripts/vite.app.mjs` | Vite settings shared by the apps: React, React Compiler, relative links |

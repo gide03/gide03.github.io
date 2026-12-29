@@ -9,7 +9,7 @@ import { createWorld, type View, type World } from './world';
 const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
 // The stops of the tour, in the order in which the train reaches them. A station with a demo links to it; the others are still being made.
-const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics' }, { id: 'blog' }];
+const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }, { id: 'blog' }];
 
 // It is day until the visitor chooses night.
 function firstNight() {
