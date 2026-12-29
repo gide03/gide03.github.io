@@ -1,6 +1,6 @@
 // The train: four models that share one material, placed along the track, and the smoke of the locomotive.
 import {
-  Box3, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, SpotLight, SRGBColorSpace, TextureLoader, Vector2, Vector3,
+  Box3, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, SpotLight, SRGBColorSpace, TextureLoader, Vector3,
   type Texture
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -16,17 +16,18 @@ const CRANK = 0.13;       // how far the rods sit from the middle of the driving
 export const CHIMNEY = new Vector3(0, 2.72, 1.25);   // top of the chimney, in the frame of the locomotive
 export const WHISTLE = new Vector3(0, 2.45, -0.2);
 
-export interface TrainAssets { models: Group[]; colour: Texture; normal: Texture }
+export interface TrainAssets { models: Group[]; colour: Texture }
 
 export async function loadTrain(): Promise<TrainAssets> {
   const gltf = new GLTFLoader(), pictures = new TextureLoader();
-  const [colour, normal, ...files] = await Promise.all([
-    pictures.loadAsync(smallScreen() ? 'models/train-color-2k.webp' : 'models/train-color.webp'), pictures.loadAsync('models/train-normal.webp'),
+  const [colour, ...files] = await Promise.all([
+    pictures.loadAsync(smallScreen() ? 'models/train-color-2k.webp' : 'models/train-color.webp'),
     ...VEHICLES.map(([name]) => gltf.loadAsync(`models/${name}.glb`))
   ]);
-  for (const t of [colour, normal]) { t.flipY = false; t.anisotropy = 16; }   // glTF texture coordinates start at the top
+  colour.flipY = false;   // glTF texture coordinates start at the top
+  colour.anisotropy = 16;
   colour.colorSpace = SRGBColorSpace;
-  return { models: files.map(f => f.scene), colour, normal };
+  return { models: files.map(f => f.scene), colour };
 }
 
 export class Train {
@@ -41,8 +42,7 @@ export class Train {
   private readonly rear = new Vector3();
 
   constructor(assets: TrainAssets) {
-    // The models have no tangents, so the green channel of the normal map is turned, as GLTFLoader does.
-    const material = new MeshStandardMaterial({ map: assets.colour, normalMap: assets.normal, normalScale: new Vector2(1, -1), roughness: 0.72, metalness: 0.15 });
+    const material = new MeshStandardMaterial({ map: assets.colour, roughness: 0.6, metalness: 0.1 });
     material.color.setScalar(1.15);
     let behind = 0;
     VEHICLES.forEach(([, length], i) => {
