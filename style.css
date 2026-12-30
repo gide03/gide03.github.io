@@ -69,6 +69,10 @@ caption{text-align:left;font-weight:700;font-size:1.15rem;padding-bottom:.5rem}
 th,td{text-align:left;padding:.6rem 0;border-top:1px solid var(--line);vertical-align:top}
 th{font-weight:600;padding-right:1rem}td{color:var(--mute)}
 .contact{padding-bottom:clamp(4rem,9vw,7rem)!important}
+/* On a page shorter than the window, the footer still stands at the bottom. */
+#root{min-height:100vh;min-height:100dvh}
+.foot{position:sticky;top:100vh;padding-bottom:1.5rem;color:var(--mute);font-size:.92rem}
+.foot p{border-top:1px solid var(--line);padding-top:1.2rem}
 
 @media (max-width:56rem){
   .hero{grid-template-columns:minmax(0,1fr)}

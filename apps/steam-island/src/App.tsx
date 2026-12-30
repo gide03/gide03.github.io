@@ -100,6 +100,8 @@ export function App() {
     </div>
   );
 
+  const foot = <footer className="foot">© 2026 Gidion</footer>;
+
   return (
     <div className={`app${night ? ' is-night' : ''}${tour ? ' touring' : ''}`}>
       <div className="sky day" />
@@ -152,6 +154,7 @@ export function App() {
             {sky}
             <button type="button" className="chip" onClick={() => explore(true)}>{t.explore}</button>
           </div>
+          {foot}
         </section>
       )}
       {phase === 'running' && !tour && (
@@ -173,6 +176,7 @@ export function App() {
             <button type="button" className="chip" onClick={() => world.current?.whistle()}>{t.whistle}</button>
             <button type="button" className="chip" onClick={() => explore(false)}>{t.back2tour}</button>
           </div>
+          {foot}
         </section>
       )}
     </div>
