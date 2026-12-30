@@ -6,7 +6,7 @@ Posts in Markdown, in English and Indonesian, with room for pictures.
 
 1. Copy `posts/_template/` to `posts/<name>/`. The name becomes the address: `blog/<name>/`.
 2. Write `en.md` and `id.md`. The lines at the top need `title`, `date` (YYYY-MM-DD) and `summary`; `stack` is optional. With one language only, both show that one.
-3. Put the pictures in the same folder and name them in the text: `![Caption](photo.jpg)`. Pictures on lines below each other become a row.
+3. Put the pictures in the same folder and name them in the text: `![Caption](photo.jpg)`. Pictures on lines below each other become a row, cut to 4:3; a row of pictures named `...-tall.jpg` is upright (4:5), and one of `...-wide.jpg` is 16:9.
 4. See it with `npm run dev -w blog`, at http://localhost:5176.
 
 A picture that is named but not in the folder shows as a dashed box with its file name in the dev server.

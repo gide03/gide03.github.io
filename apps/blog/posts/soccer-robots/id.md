@@ -11,6 +11,10 @@ Tahun 2017 kami membawanya ke Kontes Robot Indonesia (KRI) di UPI Bandung, dan m
 
 ![Tim R2C di KRI 2017](team.jpg)
 
+Sebelum itu ada babak regional, pada Mei 2017. Di sana kami meraih juara 3 dan penghargaan desain terbaik.
+
+![Dua piala dari babak regional KRI 2017](trophies.jpg)
+
 ## Yang saya kerjakan
 
 Dana, waktu, dan anggota kami terbatas, jadi semua orang membantu di mana pun dibutuhkan. Saya mengerjakan sisi elektrikal, mekanik, dan pemrograman. Bagian utama saya:
@@ -37,13 +41,23 @@ Kicker memakai solenoid yang diberi daya dari kapasitor bertegangan tinggi. Bate
 
 Motor controller saya buat sebagai modul sendiri, dengan STM32F103. Dengan begitu motor terpisah dari vision dan positioning, dan tiap sisi bisa dibuat dan diubah tanpa menyentuh sisi lainnya.
 
-Untuk vision saya memakai OpenCV di C++. Yang dideteksi adalah **garis** lapangan, **gawang**, dan **robot lawan**, yang saya kenali dari warna nomornya, cyan atau magenta. Programnya mengambil hanya piksel yang warnanya sama dengan warna objek, mencari gumpalan yang tersisa, lalu mengubah letaknya di gambar menjadi koordinat relatif terhadap robot. Tidak ada neural network di dalamnya. Kelemahan filter warna adalah cahaya: objek yang sama berubah warnanya di tempat teduh.
+![Kamera 360°: cermin lengkung di atas lensa yang menghadap ke atas](camera-360-tall.jpg)
+![Bagian dasar robot dari atas: empat motor penggerak, dan tiga roda kecil untuk encoder. Foto: Johandi](motor-base-tall.jpg)
+
+Untuk vision saya memakai OpenCV di C++. Yang dideteksi adalah **garis** lapangan, **gawang**, dan **robot lawan**, yang saya kenali dari warna nomornya, cyan atau magenta. Programnya mengambil hanya piksel yang warnanya sama dengan warna objek, mencari gumpalan yang tersisa, lalu mengubah letaknya di gambar menjadi koordinat relatif terhadap robot. Tidak ada neural network di dalamnya. Kelemahan filter warna adalah cahaya: objek yang sama berubah warnanya di tempat teduh. Karena itu warnanya kami kalibrasi lagi di lapangan.
+
+![Kalibrasi bola: pandangan kamera 360°, dan di kanan piksel yang lolos filter](calibrate-ball-wide.jpg)
+![Kalibrasi gawang: yang tersisa seharusnya hanya rangka putihnya](calibrate-goal-wide.jpg)
+
+> Ya, beberapa fotonya buram, padahal sudah dipertajam. Waktu itu saya lebih memilih membeli komponen daripada HP berkamera bagus. Ini pun hanya jepretan seadanya di sela-sela perlombaan.
 
 ## Strategi dengan state dan tombol
 
 Waktu itu kami masih mahasiswa, dan untuk pengambilan keputusan kami belum mengenal metode seperti dynamic programming atau probabilistic programming. Kami memakai yang kami pahami: strategi yang tersusun dari **state**. Di setiap state robot melakukan satu hal, sampai ada kejadian yang memindahkannya ke state berikutnya.
 
 Kami membuat beberapa strategi, untuk robot striker dan robot back. Tombol di robot menentukan strategi mana yang dimainkan.
+
+![Panel robot: sakelar daya dan dua puluh tombol](panel.jpg)
 
 ## Di mana robotnya?
 

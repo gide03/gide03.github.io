@@ -57,8 +57,9 @@ export function posts(root) {
           paragraph({ tokens }) {
             const rest = tokens.filter(t => t.type !== 'image' && t.raw.trim());
             if (rest.length || !tokens.some(t => t.type === 'image')) return false;
-            const all = tokens.filter(t => t.type === 'image').map(figure).filter(Boolean);
-            return all.length > 1 ? `<div class="gallery">${all.join('')}</div>` : all.join('');
+            const pictures = tokens.filter(t => t.type === 'image'), all = pictures.map(figure).filter(Boolean);
+            const shape = ['tall', 'wide'].find(s => pictures.every(t => t.href.includes(`-${s}.`)));
+            return all.length > 1 ? `<div class="gallery${shape ? ' ' + shape : ''}">${all.join('')}</div>` : all.join('');
           }
         }
       });
