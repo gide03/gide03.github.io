@@ -1,7 +1,7 @@
 # Steam Island
 
 A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations.
-Each station stands for one kind of project in the portfolio. The page is a tour: the train starts at Metering, and the button on the card drives it on to Robotics and to Personal blog.
+Each station stands for one kind of project in the portfolio. The page is a tour: the page opens with the train coming out of the tunnel on its way to Personal blog, and the button on the card drives it on to Metering and to Robotics. A visitor who asks for little motion finds the train standing at the blog.
 A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night. The sky is dark in both; day and night change the light on the island.
 Drawn with three.js. The island and the train are models. The track, the tunnel portal, the things at the stations, the clouds and the smoke are built by code.
 
@@ -21,7 +21,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
-| `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. Off until the visitor turns it on |
+| `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. On from the start, as soon as the browser allows it: often that is the first click or tap. The page remembers when a visitor turns it off |
 | `src/music.ts` | The song: chords, tune and instruments. No sound files, so nothing to download and no licence to keep |
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |

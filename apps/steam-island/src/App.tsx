@@ -10,11 +10,16 @@ import { createWorld, type View, type World } from './world';
 const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
 // The stops of the tour, in the order in which the train reaches them. A station with a page links to it; one without is marked as still being made.
-const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }, { id: 'blog', demo: '../blog/' }];
+const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'blog', demo: '../blog/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }];
 
 // It is day until the visitor chooses night.
 function firstNight() {
   try { return localStorage.getItem('steam-island-sky') === 'night'; } catch { return false; }
+}
+
+// The sound is on until the visitor turns it off.
+function firstLoud() {
+  try { return localStorage.getItem('steam-island-sound') !== 'off'; } catch { return true; }
 }
 
 export function App() {
@@ -24,10 +29,11 @@ export function App() {
   const [kmh, setKmh] = useState(30);
   const [moving, setMoving] = useState(false);
   const [step, setStep] = useState(0);          // the stop where the train is, or to which it drives
-  const [riding, setRiding] = useState(false);
+  const [riding, setRiding] = useState(true);    // the page opens with the train on its way to the first stop
   const [view, setView] = useState<View>('tour');
   const [night, setNight] = useState(firstNight);
-  const [loud, setLoud] = useState(false);
+  const [loud, setLoud] = useState(firstLoud);
+  const [heard, setHeard] = useState(false);    // the browser lets the page play; most wait for the first click
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLElement>(null);
   const world = useRef<World | null>(null);
@@ -43,10 +49,13 @@ export function App() {
       if (gone) return;
       made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
+      made.goTo(STATIONS[0].id, () => setRiding(false));
       made.setView(view);
       if (import.meta.env.DEV) Object.assign(window, { world: made });
       await made.ready;
-      if (!gone) setPhase('running');
+      if (gone) return;
+      if (loud) made.setSound(true, () => setHeard(true));
+      setPhase('running');
     }).catch(() => { if (!gone) setPhase('failed'); });
     return () => { gone = true; made?.dispose(); world.current = null; };
     // The world is made once; later changes reach it through the handlers below.
@@ -61,6 +70,21 @@ export function App() {
   useEffect(() => {
     try { localStorage.setItem('steam-island-sky', night ? 'night' : 'day'); } catch { /* storage can be blocked */ }
   }, [night]);
+
+  useEffect(() => {
+    try { localStorage.setItem('steam-island-sound', loud ? 'on' : 'off'); } catch { /* storage can be blocked */ }
+  }, [loud]);
+
+  // A browser that did not let the page play at once does so from the first click, tap or key. The sound button answers for itself.
+  useEffect(() => {
+    if (phase !== 'running' || !loud || heard) return;
+    const first = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest('.sound'))) world.current?.setSound(true, () => setHeard(true));
+    };
+    const kinds = ['pointerup', 'click', 'keydown'];
+    for (const kind of kinds) document.addEventListener(kind, first, true);
+    return () => { for (const kind of kinds) document.removeEventListener(kind, first, true); };
+  }, [phase, loud, heard]);
 
   // The world keeps the train above the card.
   useEffect(() => {
@@ -93,8 +117,13 @@ export function App() {
     world.current?.setNight(on);
   }
 
+  function listen(on: boolean) {
+    setLoud(on);
+    world.current?.setSound(on, () => setHeard(true));
+  }
+
   const sound = (
-    <button type="button" className="chip" aria-pressed={loud} onClick={() => { setLoud(!loud); world.current?.setSound(!loud); }}>{t.sound}</button>
+    <button type="button" className="chip sound" aria-pressed={loud && heard} onClick={() => listen(!(loud && heard))}>{loud && !heard ? t.tapForSound : t.sound}</button>
   );
   const sky = (
     <div className="seg" role="group" aria-label={t.sky}>
