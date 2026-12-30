@@ -11,6 +11,10 @@ In 2017 we took them to the Kontes Robot Indonesia (KRI), the national robot con
 
 ![The R2C team at KRI 2017](team.jpg)
 
+Before that came the regional round, in May 2017. We finished third there and won the prize for the best design.
+
+![The two trophies of the regional round, KRI 2017](trophies.jpg)
+
 ## What I worked on
 
 We were short of money, time and people, so everyone helped where help was needed. I worked on the electrical side, the mechanical side and the software. My main parts were:
@@ -37,13 +41,23 @@ The kicker is a solenoid, fed by a high-voltage capacitor. A battery can't deliv
 
 I made the motor controller a module of its own, on an STM32F103. That kept the motors apart from the vision and the positioning, so each side could be built and changed without touching the other.
 
-For the vision I used OpenCV in C++. It detected the **lines** of the field, the **goals**, and the **opponents**, which I recognised by the colour of their number, cyan or magenta. The program kept only the pixels with the colour of the object, found the blob that was left, and turned its place in the picture into a coordinate relative to the robot. There was no neural network in it. The weakness of a colour filter is the light: the same object has a different colour in the shade.
+![The 360° camera: a curved mirror above a lens that looks up](camera-360-tall.jpg)
+![The base from above: four motors for driving, and three small wheels for the encoders. Photo: Johandi](motor-base-tall.jpg)
+
+For the vision I used OpenCV in C++. It detected the **lines** of the field, the **goals**, and the **opponents**, which I recognised by the colour of their number, cyan or magenta. The program kept only the pixels with the colour of the object, found the blob that was left, and turned its place in the picture into a coordinate relative to the robot. There was no neural network in it. The weakness of a colour filter is the light: the same object has a different colour in the shade. So we calibrated the colours again at the field.
+
+![Calibrating the ball: the view of the 360° camera, and on the right the pixels that pass the filter](calibrate-ball-wide.jpg)
+![Calibrating the goal: only the white frame should be left](calibrate-goal-wide.jpg)
+
+> Yes, some of these photos are blurry, even after some sharpening. In those days I would rather buy components than a phone with a good camera. They are only quick shots, taken in between at the contest.
 
 ## Strategy with states and buttons
 
 We were students, and for decisions we didn't know methods such as dynamic programming or probabilistic programming yet. We used what we understood: strategies built from **states**. In each state the robot does one thing, until something happens that moves it to the next state.
 
 We made several strategies, for the striker and for the back robot. Buttons on the robot chose which one to play.
+
+![The panel of the robot: the power switches, and twenty buttons](panel.jpg)
 
 ## Where is the robot?
 

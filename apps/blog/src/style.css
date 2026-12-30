@@ -26,4 +26,6 @@ button.skip{border:0}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-block:1.8rem}
 .gallery figure{margin:0}
 .gallery img{aspect-ratio:4/3;object-fit:cover}
+.gallery.tall img{aspect-ratio:4/5}
+.gallery.wide img{aspect-ratio:16/9}
 .gap div{display:grid;place-items:center;min-height:13rem;border:2px dashed var(--line);border-radius:6px;padding:1rem;color:var(--mute);font:.85rem var(--mono);overflow-wrap:anywhere}
