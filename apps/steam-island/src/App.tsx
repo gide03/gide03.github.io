@@ -14,11 +14,6 @@ const KMH = 10;   // km/h shown for one track unit per second
 // The stops of the tour, in the order in which the train reaches them. A station with a page links to it; one without is marked as still being made.
 const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'blog', demo: '../blog/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }];
 
-// The sound is on until the visitor turns it off.
-function firstLoud() {
-  try { return localStorage.getItem('steam-island-sound') !== 'off'; } catch { return true; }
-}
-
 export function App() {
   const [lang, setLang] = useState<Lang>(firstLang);
   const [phase, setPhase] = useState<'loading' | 'running' | 'failed'>('loading');
@@ -33,7 +28,7 @@ export function App() {
   const [clock, setClock] = useState(timeNow);              // the time of the day where the visitor is
   const [chosen, setChosen] = useState<Time | null>(null);  // another one, for this visit only
   const time = chosen ?? clock;
-  const [loud, setLoud] = useState(firstLoud);
+  const [loud, setLoud] = useState(true);              // every visit begins with the sound on
   const [heard, setHeard] = useState(false);    // the browser lets the page play; most wait for the first click
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLElement>(null);
@@ -74,17 +69,13 @@ export function App() {
   }, []);
   useEffect(() => { world.current?.setTime(time); }, [time, phase]);
 
-  useEffect(() => {
-    try { localStorage.setItem('steam-island-sound', loud ? 'on' : 'off'); } catch { /* storage can be blocked */ }
-  }, [loud]);
-
-  // A browser that did not let the page play at once does so from the first click, tap or key. The sound button answers for itself.
+  // A browser that did not let the page play at once does so from the first press, tap or key; the page tries at each of them, as early as it can. The sound button answers for itself.
   useEffect(() => {
     if (phase !== 'running' || !loud || heard) return;
     const first = (e: Event) => {
       if (!(e.target instanceof Element && e.target.closest('.sound'))) world.current?.setSound(true, () => setHeard(true));
     };
-    const kinds = ['pointerup', 'click', 'keydown'];
+    const kinds = ['pointerdown', 'mousedown', 'touchend', 'pointerup', 'click', 'keydown'];
     for (const kind of kinds) document.addEventListener(kind, first, true);
     return () => { for (const kind of kinds) document.removeEventListener(kind, first, true); };
   }, [phase, loud, heard]);
