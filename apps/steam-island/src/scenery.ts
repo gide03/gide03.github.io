@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Birds } from './birds';
 import { buildCrossing, type Passing } from './crossing';
 import { addBridge } from './bridge';
+import type { Light } from './daylight';
 import { buildFireflies } from './glow';
 import { Island, TUNNEL, type IslandAssets } from './island';
 import { rng } from './noise';
@@ -21,8 +22,8 @@ export interface Scenery {
   sky: Group;          // stays where it is
   stations: Station[];
   update(time: number, dt: number, train: Passing): void;
-  /** 0 is day, 1 is night. `lights`: whether the lamps take part. */
-  setNight(k: number, lights: boolean): void;
+  /** `lights`: whether the lamps take part. */
+  setLight(light: Light, lights: boolean): void;
 }
 
 const STONE = 0xb3a691;
@@ -149,12 +150,12 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
       }
       for (const d of drifters) d.g.position.y = d.y + 0.35 * Math.sin(time * 0.6 + d.phase);
     },
-    setNight(k, lights) {
-      stations.setNight(k, lights);
-      birds.setNight(k > 0.5, !opened);
-      fireflies.setNight(k);
+    setLight(light, lights) {
+      stations.setNight(light.lamps, lights);
+      birds.setNight(light.night > 0.5, !opened);
+      fireflies.setNight(light.night);
       opened = true;
-      white.color.setScalar(1 - 0.35 * k);
+      white.color.copy(light.cloud);
     }
   };
 }

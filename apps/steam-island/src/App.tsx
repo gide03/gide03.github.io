@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DICT, firstLang, type Lang } from './i18n';
 import { loadBridge } from './bridge';
+import { timeNow, TIMES, type Time } from './daylight';
 import { loadIsland } from './island';
 import { onProgress } from './progress';
 import { loadStations, type StationId } from './stations';
@@ -11,11 +12,6 @@ const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
 // The stops of the tour, in the order in which the train reaches them. A station with a page links to it; one without is marked as still being made.
 const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'blog', demo: '../blog/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }];
-
-// It is day until the visitor chooses night.
-function firstNight() {
-  try { return localStorage.getItem('steam-island-sky') === 'night'; } catch { return false; }
-}
 
 // The sound is on until the visitor turns it off.
 function firstLoud() {
@@ -31,7 +27,9 @@ export function App() {
   const [step, setStep] = useState(0);          // the stop where the train is, or to which it drives
   const [riding, setRiding] = useState(true);    // the page opens with the train on its way to the first stop
   const [view, setView] = useState<View>('tour');
-  const [night, setNight] = useState(firstNight);
+  const [clock, setClock] = useState(timeNow);              // the time of the day where the visitor is
+  const [chosen, setChosen] = useState<Time | null>(null);  // another one, for this visit only
+  const time = chosen ?? clock;
   const [loud, setLoud] = useState(firstLoud);
   const [heard, setHeard] = useState(false);    // the browser lets the page play; most wait for the first click
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -47,7 +45,7 @@ export function App() {
       // Making the world keeps the page busy for a moment, so the full bar is painted first.
       await new Promise(done => { setTimeout(done, 80); });
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { night, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
+      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { time, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.goTo(STATIONS[0].id, () => setRiding(false));
       made.setView(view);
@@ -68,8 +66,10 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    try { localStorage.setItem('steam-island-sky', night ? 'night' : 'day'); } catch { /* storage can be blocked */ }
-  }, [night]);
+    const look = setInterval(() => setClock(timeNow()), 30000);
+    return () => clearInterval(look);
+  }, []);
+  useEffect(() => { world.current?.setTime(time); }, [time, phase]);
 
   useEffect(() => {
     try { localStorage.setItem('steam-island-sound', loud ? 'on' : 'off'); } catch { /* storage can be blocked */ }
@@ -112,10 +112,6 @@ export function App() {
     setView(v);
     world.current?.setView(v);
   }
-  function dusk(on: boolean) {
-    setNight(on);
-    world.current?.setNight(on);
-  }
 
   function listen(on: boolean) {
     setLoud(on);
@@ -126,16 +122,16 @@ export function App() {
     <button type="button" className="chip sound" aria-pressed={loud && heard} onClick={() => listen(!(loud && heard))}>{loud && !heard ? t.tapForSound : t.sound}</button>
   );
   const sky = (
-    <div className="seg" role="group" aria-label={t.sky}>
-      <button type="button" aria-pressed={!night} onClick={() => dusk(false)}>{t.day}</button>
-      <button type="button" aria-pressed={night} onClick={() => dusk(true)}>{t.night}</button>
-    </div>
+    <select className="chip" aria-label={t.sky} value={chosen ?? ''} onChange={e => setChosen(TIMES.find(x => x === e.target.value) ?? null)}>
+      <option value="">{t.auto(t.times[clock])}</option>
+      {TIMES.map(x => <option key={x} value={x}>{t.times[x]}</option>)}
+    </select>
   );
 
   const foot = <footer className="foot">© 2026 Gidion</footer>;
 
   return (
-    <div className={tour ? 'app touring' : 'app'}>
+    <div className={tour ? 'app touring' : 'app'} data-time={time}>
       <canvas ref={canvas} role="img" aria-label={t.stage} />
       <header className="top">
         <h1 className="brand">{t.title}</h1>
