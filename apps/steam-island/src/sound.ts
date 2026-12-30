@@ -44,7 +44,7 @@ export function whistle() {
 /** What the train does at this moment. */
 export interface TrainNow { speed: number; s: number; near: number; side: number; tunnel: boolean; night: boolean }
 
-/** The sounds that go on by themselves. They are off until the visitor turns them on: a page must not make noise by surprise. */
+/** The sounds that go on by themselves. */
 export class Sound {
   on = false;
   private readonly audio: BaseAudioContext;
@@ -184,14 +184,25 @@ export class Sound {
   }
 }
 
-/** The sound of this page, or null when the device has none. Call it from a click: browsers allow no sound before one. */
+/** The sound of this page, or null when the device has none. It can stay silent at first: see `wake`. */
 export function openSound(): Sound | null {
   try {
     ctx ??= new AudioContext();
-    void ctx.resume();
     return new Sound(ctx);
   } catch { return null; }
 }
+
+/** Starts the sound and calls `heard` when it really plays. Most browsers allow that only after a click or a key; call it again from one. */
+export function wake(heard: () => void) {
+  if (!ctx) return;
+  const audio = ctx, tell = () => { if (audio.state === 'running') heard(); };
+  audio.onstatechange = tell;
+  tell();
+  if (!document.hidden) void audio.resume();
+}
+
+/** Whether the browser lets this page play now. Sounds made before that would all come at once later. */
+export const awake = () => ctx?.state === 'running';
 
 /** A page that nobody looks at is silent. */
 export function hush(quiet: boolean) {
