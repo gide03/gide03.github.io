@@ -1,4 +1,4 @@
-/* The sky is dark by day too, so the page has dark colours only. Day and night change the light on the island. */
+/* The sky is dark by day too, so the page has dark colours only. The time of the day changes the light on the island, and a little the glow at the foot of the sky. */
 :root{--ink:#e6ecf0;--mute:#b3c0cb;--line:#33424f;--card:#18232c;--accent:#7fb2ee;color-scheme:dark}
 *{box-sizing:border-box}
 /* The page never scrolls: a drag turns the island. */
@@ -10,7 +10,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 /* The sky, behind a see-through canvas. */
-.app{position:fixed;inset:0;height:100dvh;color:var(--ink);background:linear-gradient(#060a1f 0%,#14204a 60%,#3a3560 100%)}
+@property --low{syntax:"<color>";inherits:false;initial-value:#3a3560}
+.app{position:fixed;inset:0;height:100dvh;color:var(--ink);background:linear-gradient(#060a1f 0%,#14204a 60%,var(--low) 100%);transition:--low 1.4s}
+.app[data-time=morning]{--low:#5a4766}.app[data-time=evening]{--low:#6b3548}.app[data-time=night]{--low:#29284f}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 
@@ -32,6 +34,7 @@ nav a{color:var(--mute);text-decoration:none;font-size:.92rem;padding:.3rem .6re
 .seg button{border:0;background:none;padding:.45rem .8rem;font-size:.9rem;min-height:2.4rem}
 .seg button+button{border-left:1px solid var(--line)}
 .chip{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:.45rem .8rem;font-size:.9rem;min-height:2.4rem}
+select.chip{font:inherit;font-size:.9rem;color:inherit;cursor:pointer;field-sizing:content;padding-right:.4rem}
 .go{min-width:5.2rem}
 .slider{display:flex;align-items:center;gap:.6rem;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 .8rem;min-height:2.4rem;font-size:.9rem}
 .slider input{width:min(38vw,11rem);accent-color:var(--accent)}

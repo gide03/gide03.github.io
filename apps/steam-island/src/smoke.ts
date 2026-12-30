@@ -1,11 +1,9 @@
 // The smoke of the locomotive: many small soft particles. Each is a square that faces the camera, with a ragged round cloud on it.
 import {
   Color, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, RedFormat, RepeatWrapping, LinearFilter,
-  ShaderMaterial, type Vector3
+  ShaderMaterial, Vector3
 } from 'three';
 import { rng } from './noise';
-
-const DAY = { lit: new Color(1.15, 1.15, 1.17), shade: new Color(0.3, 0.33, 0.43) }, NIGHT = { lit: new Color(0.4, 0.45, 0.62), shade: new Color(0.07, 0.08, 0.14) };
 
 /** Cloudy noise that repeats without a seam: four layers, each twice as fine as the one before. */
 function clouds(n = 128) {
@@ -76,8 +74,8 @@ export class Smoke {
   private readonly material: ShaderMaterial;
   private next = 0;
 
-  /** `count`: the most particles at one time. `sun`: where the light comes from. */
-  constructor(private readonly count: number, sun: Vector3) {
+  /** `count`: the most particles at one time. */
+  constructor(private readonly count: number) {
     this.p = new Float32Array(count * 3); this.v = new Float32Array(count * 3);
     this.age = new Float32Array(count).fill(1e9); this.life = new Float32Array(count).fill(1);
     this.size = new Float32Array(count); this.thick = new Float32Array(count);
@@ -90,17 +88,17 @@ export class Smoke {
     g.instanceCount = count;
     this.material = new ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
-      uniforms: { clouds: { value: clouds() }, sun: { value: sun.clone().normalize() }, lit: { value: DAY.lit.clone() }, shade: { value: DAY.shade.clone() } }
+      uniforms: { clouds: { value: clouds() }, sun: { value: new Vector3(0, 1, 0) }, lit: { value: new Color() }, shade: { value: new Color() } }
     });
     this.mesh = new Mesh(g, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;      // over the water
   }
 
-  /** 0 is day, 1 is night. */
-  setNight(k: number) {
-    this.material.uniforms.lit.value.lerpColors(DAY.lit, NIGHT.lit, k);
-    this.material.uniforms.shade.value.lerpColors(DAY.shade, NIGHT.shade, k);
+  /** Its colours in the light and in the shade, and where the light comes from. */
+  setLight(lit: Color, shade: Color, sun: Vector3) {
+    const u = this.material.uniforms;
+    u.lit.value.copy(lit); u.shade.value.copy(shade); u.sun.value.copy(sun).normalize();
   }
 
   emit(at: Vector3, vx: number, vy: number, vz: number, size: number, life: number, thick: number) {

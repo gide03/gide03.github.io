@@ -2,7 +2,7 @@
 
 A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations.
 Each station stands for one kind of project in the portfolio. The page is a tour: the page opens with the train coming out of the tunnel on its way to Personal blog, and the button on the card drives it on to Metering and to Robotics. A visitor who asks for little motion finds the train standing at the blog.
-A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night. The sky is dark in both; day and night change the light on the island.
+A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. The light follows the clock of the visitor: morning from 5, day from 10, evening from 15, night from 18. A menu shows another time for this visit. The sky is dark in all of them.
 Drawn with three.js. The island and the train are models. The track, the tunnel portal, the things at the stations, the clouds and the smoke are built by code.
 
 | File | Purpose |
@@ -19,6 +19,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/birds.ts` | The birds around the big tree: how they fly by day, and how they go into the crown at night |
 | `src/glow.ts` | The fireflies at night and the glare of the headlight |
 | `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
+| `src/daylight.ts` | The light of the morning, the day, the evening and the night, and the hours at which they begin |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
 | `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. On from the start, as soon as the browser allows it: often that is the first click or tap. The page remembers when a visitor turns it off |
@@ -135,7 +136,7 @@ Everything in `public/models/` is 6.1 MB. A visitor downloads 5.2 MB of it, a ph
 
 ## On a phone
 
-`smallScreen()` in `island.ts` decides. A phone gets smaller pictures, at most 1.5 pixels per CSS pixel, a shadow map of 1024 that is drawn in every third frame, and no lamps in the scene by day.
+`smallScreen()` in `island.ts` decides. A phone gets smaller pictures, at most 1.5 pixels per CSS pixel, a shadow map of 1024 that is drawn in every third frame, and no lamps in the scene in the morning and by day.
 When the frames still take more than 25 ms, `easeOff` in `world.ts` lowers the number of pixels in steps, down to 1 per CSS pixel.
 
 ## What to change where
