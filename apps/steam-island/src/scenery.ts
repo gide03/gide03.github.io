@@ -4,8 +4,10 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, PointsMaterial, Shape, Vector3
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Birds } from './birds';
 import { buildCrossing, type Passing } from './crossing';
 import { addBridge } from './bridge';
+import { buildFireflies } from './glow';
 import { Island, TUNNEL, type IslandAssets } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
@@ -25,7 +27,7 @@ export interface Scenery {
 
 const STONE = 0xb3a691;
 
-export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group): Scenery {
+export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group, small: boolean): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
   const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -118,21 +120,27 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     });
   }
 
-  // Stars, for the night.
+  // Stars. The sky is dark by day too.
   const starPos = new Float32Array(500 * 3);
   for (let i = 0; i < 500; i++) P.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(300).toArray(starPos, i * 3);
   const starGeometry = new BufferGeometry();
   starGeometry.setAttribute('position', new BufferAttribute(starPos, 3));
-  const starMaterial = new PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
+  const starMaterial = new PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false });
   const stars = new Points(starGeometry, starMaterial);
-  stars.visible = false;
   sky.add(stars);
+
+  // The living things: fewer of them on a phone.
+  const birds = new Birds(island.tree, small ? 9 : 14), fireflies = buildFireflies(small ? 55 : 90);
+  let opened = false;
+  group.add(birds.mesh, fireflies.mesh);
 
   return {
     group, sky, stations: stations.list,
     update(time, dt, train) {
       stations.update(time, dt);
       water.update(time);
+      birds.update(dt);
+      fireflies.update(time);
       crossing.update(time, dt, train);
       for (const c of clouds) {
         c.angle += c.speed * dt;
@@ -143,8 +151,9 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     },
     setNight(k, lights) {
       stations.setNight(k, lights);
-      starMaterial.opacity = k;
-      stars.visible = k > 0.01;
+      birds.setNight(k > 0.5, !opened);
+      fireflies.setNight(k);
+      opened = true;
       white.color.setScalar(1 - 0.35 * k);
     }
   };
