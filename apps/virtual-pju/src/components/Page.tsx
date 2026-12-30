@@ -41,7 +41,7 @@ export function Footer() {
   const { t } = useLang();
   return <footer className="wrap">
     <p className="note">
-      <a href="firmware/mesh.c">{t.srcMesh}</a> · <a href="firmware/node.c">{t.srcNode}</a> · <a href="firmware/gateway.c">{t.srcGateway}</a>
+      © 2026 Gidion · <a href="firmware/mesh.c">{t.srcMesh}</a> · <a href="firmware/node.c">{t.srcNode}</a> · <a href="firmware/gateway.c">{t.srcGateway}</a>
     </p>
   </footer>;
 }

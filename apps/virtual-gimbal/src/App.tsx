@@ -244,6 +244,7 @@ export function App() {
         <button type="button" className="btn ghost tune-toggle" aria-pressed={tune} onClick={() => setTune(!tune)}>{t.tune}</button>
         <button type="button" className="btn ghost" onClick={() => setAbout(true)}>{t.about}</button>
       </div>
+      <footer className="foot">© 2026 Gidion</footer>
 
       {about && (
         <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="aboutH">
