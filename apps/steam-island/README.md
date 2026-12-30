@@ -14,7 +14,7 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters |
 | `src/bridge.ts` | Loads the wooden bridge over the pond |
 | `src/water.ts` | The water of the pond: a sheet of flat triangles that moves, coloured by depth, with foam at the banks |
-| `src/ropebridge.ts` | The small rope bridge from the garden to the foot of the big tree |
+| `src/ropebridge.ts` | The rope bridge from the garden to the foot of the big tree (`public/models/rope-bridge.glb`), its lamps, and the photos in its four frames (`public/photos/`); the view "Photos" walks past them |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
 | `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods |
 | `src/birds.ts` | The birds around the big tree: how they fly by day, and how they go into the crown at night |
@@ -117,7 +117,7 @@ the source was blurred. `tools/cut-bridge.py` takes it out of `island.glb` and c
 `tools/cut-tree.py` takes the big tree out of `island.glb` and saves it as `tree.glb`, with its origin at the foot of the trunk. In the source, tree and ground are
 one surface: the script follows the colour of bark from the trunk along the roots, closes the ground with grass, and lets the roots reach into it.
 The texture fades to the colour of the ground at the ends of the roots; those triangles take the colour of the nearest clean bark.
-The script also takes out the small rope bridge that was melted into the trunk. `src/ropebridge.ts` builds the new one. A second run on the same island finds no trunk and stops.
+The script also takes out the small rope bridge that was melted into the trunk. `src/ropebridge.ts` puts the new one there. A second run on the same island finds no trunk and stops.
 
 ## The station models
 

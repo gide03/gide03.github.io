@@ -1,5 +1,5 @@
 # Takes the big tree out of island.glb and saves it as a model of its own, tree.glb. The page puts it back (TREE in src/island.ts).
-# Also takes out the small rope bridge that was melted into the trunk: src/ropebridge.ts builds a new one there.
+# Also takes out the small rope bridge that was melted into the trunk: src/ropebridge.ts puts a new one there.
 # The tree is one surface with the ground, so it is found by growing: from the trunk over every triangle with the colour of bark, and everything above CROWN.
 # The hole in the island is closed with grass. The tree gets a skirt that reaches into the ground and a closed bottom.
 # Works on the finished island.glb: run it once, after build-island.py. A second run finds no trunk and stops.

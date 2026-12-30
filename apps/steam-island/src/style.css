@@ -33,6 +33,9 @@ nav a{color:var(--mute);text-decoration:none;font-size:.92rem;padding:.3rem .6re
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5rem}
 .seg button{border:0;background:none;padding:.45rem .8rem;font-size:.9rem;min-height:2.4rem}
 .seg button+button{border-left:1px solid var(--line)}
+.caption{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:.35rem .8rem;font-size:.9rem;margin:0}
+.caption span{color:var(--mute);margin-left:.5rem}
+.chip:disabled{opacity:.45}
 .chip{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:.45rem .8rem;font-size:.9rem;min-height:2.4rem}
 select.chip{font:inherit;font-size:.9rem;color:inherit;cursor:pointer;field-sizing:content;padding-right:.4rem}
 .go{min-width:5.2rem}
@@ -68,3 +71,5 @@ a.station:hover{border-color:var(--accent)}a.station:hover span{color:var(--acce
 /* Only the transform moves, so the bar keeps moving while the page is busy. */
 .bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transform-origin:left;transition:transform .45s ease-out}
 .bar.last i{transition:transform 1.6s ease-out}
+@media (max-width:480px){.wide{display:none}.chip{padding:.45rem .55rem}.row{gap:.35rem}}
+@media (max-width:379px){.chip{font-size:.84rem;padding:.45rem .42rem}}

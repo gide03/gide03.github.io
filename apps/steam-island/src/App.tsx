@@ -3,12 +3,13 @@ import { DICT, firstLang, type Lang } from './i18n';
 import { loadBridge } from './bridge';
 import { timeNow, TIMES, type Time } from './daylight';
 import { loadIsland } from './island';
+import { FRAMES, loadRopeBridge } from './ropebridge';
 import { onProgress } from './progress';
 import { loadStations, type StationId } from './stations';
 import { loadTrain } from './train';
 import { createWorld, type View, type World } from './world';
 
-const VIEWS: Exclude<View, 'tour'>[] = ['orbit', 'chase', 'cab'];
+const VIEWS: Exclude<View, 'tour' | 'photos'>[] = ['orbit', 'chase', 'cab'];
 const KMH = 10;   // km/h shown for one track unit per second
 // The stops of the tour, in the order in which the train reaches them. A station with a page links to it; one without is marked as still being made.
 const STATIONS: { id: StationId; demo?: string }[] = [{ id: 'blog', demo: '../blog/' }, { id: 'metering', demo: '../virtual-meter/' }, { id: 'robotics', demo: '../particle-filter/' }];
@@ -27,6 +28,8 @@ export function App() {
   const [step, setStep] = useState(0);          // the stop where the train is, or to which it drives
   const [riding, setRiding] = useState(true);    // the page opens with the train on its way to the first stop
   const [view, setView] = useState<View>('tour');
+  const [before, setBefore] = useState<View>('tour');   // the view from which the visitor went to the pictures on the rope bridge
+  const [shot, setShot] = useState(0);                  // the picture in front of the visitor
   const [clock, setClock] = useState(timeNow);              // the time of the day where the visitor is
   const [chosen, setChosen] = useState<Time | null>(null);  // another one, for this visit only
   const time = chosen ?? clock;
@@ -41,11 +44,11 @@ export function App() {
   useEffect(() => {
     let gone = false, made: World | null = null;
     onProgress(arrived => { if (!gone) setShare(before => Math.max(before, arrived)); });
-    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge()]).then(async ([train, island, stations, bridge]) => {
+    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge(), loadRopeBridge()]).then(async ([train, island, stations, bridge, ropeBridge]) => {
       // Making the world keeps the page busy for a moment, so the full bar is painted first.
       await new Promise(done => { setTimeout(done, 80); });
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge }, { time, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
+      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge, ropeBridge }, { time, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.goTo(STATIONS[0].id, () => setRiding(false));
       made.setView(view);
@@ -113,6 +116,14 @@ export function App() {
     world.current?.setView(v);
   }
 
+  function show(i: number) {
+    setShot(i);
+    world.current?.setPhoto(i);
+  }
+  function album() {
+    setBefore(view); show(0); look('photos');
+  }
+
   function listen(on: boolean) {
     setLoud(on);
     world.current?.setSound(on, () => setHeard(true));
@@ -127,6 +138,8 @@ export function App() {
       {TIMES.map(x => <option key={x} value={x}>{t.times[x]}</option>)}
     </select>
   );
+
+  const photos = <button type="button" className="chip" aria-label={t.album} onClick={album}>{"\u2665"}<span className="wide"> {t.photos}</span></button>;
 
   const foot = <footer className="foot">© 2026 Gidion</footer>;
 
@@ -179,12 +192,24 @@ export function App() {
           <div className="row">
             {sky}
             {sound}
+            {photos}
             <button type="button" className="chip" onClick={() => explore(true)}>{t.explore}</button>
           </div>
           {foot}
         </section>
       )}
-      {phase === 'running' && !tour && (
+      {phase === 'running' && view === 'photos' && (
+        <section className="panel" aria-label={t.album}>
+          <p className="caption" aria-live="polite">{t.wedding} <span>{shot + 1} / {FRAMES}</span></p>
+          <div className="row">
+            <button type="button" className="chip" aria-label={t.prevPhoto} disabled={!shot} onClick={() => show(shot - 1)}>{'\u2190'}</button>
+            <button type="button" className="chip" aria-label={t.nextPhoto} disabled={shot === FRAMES - 1} onClick={() => show(shot + 1)}>{'\u2192'}</button>
+            <button type="button" className="chip" onClick={() => look(before)}>{t.closeAlbum}</button>
+          </div>
+          {foot}
+        </section>
+      )}
+      {phase === 'running' && !tour && view !== 'photos' && (
         <section className="panel" aria-label={t.controls}>
           {view === 'orbit' && <p className="hint">{t.hint}</p>}
           <div className="row">
@@ -202,6 +227,7 @@ export function App() {
             {sky}
             {sound}
             <button type="button" className="chip" onClick={() => world.current?.whistle()}>{t.whistle}</button>
+            {photos}
             <button type="button" className="chip" onClick={() => explore(false)}>{t.back2tour}</button>
           </div>
           {foot}
