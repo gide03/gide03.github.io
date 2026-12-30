@@ -1,15 +1,16 @@
 # Steam Island
 
 A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations.
-Each station stands for one kind of project in the portfolio. The page is a tour: the train starts at Metering, and the button on the card drives it on to Robotics and to Personal blog.
-A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night. The sky is dark in both; day and night change the light on the island.
+Each station stands for one kind of project in the portfolio. The page is a tour: the page opens with the train coming out of the tunnel on its way to Personal blog, and the button on the card drives it on to Metering and to Robotics. A visitor who asks for little motion finds the train standing at the blog.
+A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. The light follows the clock of the visitor: morning from 5, day from 10, evening from 15, night from 18. A menu shows another time for this visit. The sky is dark in all of them.
 Drawn with three.js. The island and the train are models. The track, the tunnel portal, the things at the stations, the clouds and the smoke are built by code.
 
 | File | Purpose |
 |---|---|
 | `src/track.ts` | The track: one closed loop along the track bed of the island model, the point and direction at any distance along it, and `sweep`, which pulls a cross-section along it (ballast, rails, tunnel lining) |
 | `src/island.ts` | Loads the island, its big tree and their pictures, puts the tree in its place (`TREE`), and finds the height of the ground at a point |
-| `src/scenery.ts` | Ballast, sleepers and rails, the tunnel lining and portal, clouds, floating rocks, stars |
+| `src/tunnel.ts` | The stone lining of the tunnel, and the mound with an arch of blocks where the train comes out |
+| `src/scenery.ts` | Ballast, sleepers and rails, clouds, floating rocks, stars |
 | `src/stations.ts` | The three stations: loads their models, puts them beside the track with a name board each, and moves their parts: robot arm and dish, meters |
 | `src/bridge.ts` | Loads the wooden bridge over the pond |
 | `src/water.ts` | The water of the pond: a sheet of flat triangles that moves, coloured by depth, with foam at the banks |
@@ -19,9 +20,10 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/birds.ts` | The birds around the big tree: how they fly by day, and how they go into the crown at night |
 | `src/glow.ts` | The fireflies at night and the glare of the headlight |
 | `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
+| `src/daylight.ts` | The light of the morning, the day, the evening and the night, and the hours at which they begin |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
-| `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. Off until the visitor turns it on |
+| `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. On from the start, as soon as the browser allows it: often that is the first click or tap. The page remembers when a visitor turns it off |
 | `src/music.ts` | The song: chords, tune and instruments. No sound files, so nothing to download and no licence to keep |
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
@@ -79,7 +81,7 @@ The source is one FBX file (148 MB) with one mesh of 4.9 million triangles. A tr
 - it presses the model's own rails and sleepers flat into the bed. They are soft and wider than our train. The page draws its own on top:
   ballast, a sleeper every 0.46 units, and two steel rails at the gauge of our wheels;
 - it opens the rock where the track comes out of the tunnel. The rock of the model is solid there, and only the other end has an arch.
-  The page puts a stone portal in the opening and a dark lining inside;
+  `tools/cut-tunnel.py` bores the rest, and the page lines it with stone;
 - it reduces the mesh to 300,000 triangles with hard edges, makes it 40 times larger with the track bed at y = 0, and writes a Draco-compressed GLB (1.9 MB).
 
 The centre line of the track was measured once from the model and is a list of numbers (`COEF` in the script, `FIT` in `src/track.ts`): keep the two the same.
@@ -93,6 +95,7 @@ blender -b --factory-startup -P tools/fix-bridge.py -- public/models/island.glb 
 blender -b --factory-startup -P tools/cut-bridge.py -- public/models/island.glb public/models/island-color.webp public/models/island.glb  # after fix-bridge.py
 blender -b --factory-startup -P tools/build-bridge.py -- public/models/bridge.glb
 blender -b --factory-startup -P tools/cut-crossing.py -- public/models/island.glb public/models/island.glb  # after build-island.py too
+blender -b --factory-startup -P tools/cut-tunnel.py -- public/models/island.glb public/models/island.glb    # after build-island.py too
 blender -b --factory-startup -P tools/cut-tree.py -- public/models/island.glb public/models/island-color-2k.webp public/models/island.glb public/models/tree.glb  # last, and once
 python tools/upscale.py realesr-general-x4v3.pth <basecolor.jpg> island-4k.png 4096
 python tools/textures.py island island-4k.png <normal.jpg> 1024 0.45 public/models
@@ -108,6 +111,8 @@ and slopes the ground up to the deck. It stops without writing when the bridge i
 the source was blurred. `tools/cut-bridge.py` takes it out of `island.glb` and closes the ground. It stops without writing when the bridge is gone already.
 
 `tools/cut-crossing.py` takes the old level crossing out: its post, cross and barrier were melted into one lump. `src/crossing.ts` builds the new one.
+
+`tools/cut-tunnel.py` bores the tunnel. In the source a wall of rock stands behind the arch, and the arch is lower than the chimney of the locomotive.
 
 `tools/cut-tree.py` takes the big tree out of `island.glb` and saves it as `tree.glb`, with its origin at the foot of the trunk. In the source, tree and ground are
 one surface: the script follows the colour of bark from the trunk along the roots, closes the ground with grass, and lets the roots reach into it.
@@ -135,7 +140,7 @@ Everything in `public/models/` is 6.1 MB. A visitor downloads 5.2 MB of it, a ph
 
 ## On a phone
 
-`smallScreen()` in `island.ts` decides. A phone gets smaller pictures, at most 1.5 pixels per CSS pixel, a shadow map of 1024 that is drawn in every third frame, and no lamps in the scene by day.
+`smallScreen()` in `island.ts` decides. A phone gets smaller pictures, at most 1.5 pixels per CSS pixel, a shadow map of 1024 that is drawn in every third frame, and no lamps in the scene in the morning and by day.
 When the frames still take more than 25 ms, `easeOff` in `world.ts` lowers the number of pixels in steps, down to 1 per CSS pixel.
 
 ## What to change where
@@ -143,7 +148,7 @@ When the frames still take more than 25 ms, `easeOff` in `world.ts` lowers the n
 - Where a station is, where its name board and its model stand, and what the board says: `PLACES` in `stations.ts`.
 - What a station's label and card say: `station` in `i18n.ts`. The order of the tour and the demo of a station: `STATIONS` in `App.tsx`. A station without `demo` is shown as ongoing.
 - How fast the train drives between stations, and where the tour camera is: `CRUISE`, `PARKED` and `RIDE` in `world.ts`.
-- Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `MOUTH` in `tools/build-island.py` for the opening in the rock).
+- Where the tunnel begins and ends: `TUNNEL` in `island.ts` (and `BORE` in `tools/cut-tunnel.py` for the opening in the rock).
 - Where the level crossing is, and how early and how fast its barrier closes: the numbers at the top of `crossing.ts`.
 - The colours of the train: the top of `tools/paint-train.py`.
 - Order and spacing of the vehicles: `VEHICLES` and `GAP` in `train.ts`.

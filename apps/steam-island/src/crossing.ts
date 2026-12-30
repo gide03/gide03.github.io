@@ -9,14 +9,16 @@ import type { Island } from './island';
 import { flat } from './parts';
 import { sweep, type Track } from './track';
 
-const MIDDLE = 332.4, HALF = 1.72;                  // the deck: its middle, and how far it reaches along the track each way
+const MIDDLE = 332.4;
+const HALF = 1.72;                  // the deck: its middle, and how far it reaches along the track each way
 const POST: [number, number] = [339.7, 2.6];
 const PIVOT: [number, number] = [336.7, 2.45];      // the machine that turns the arm
 const REST: [number, number] = [324.4, 2.45];       // the fork that the arm lies in
 const AXLE = 1.0;                                   // height of the arm when it is closed
 const OPEN = 1.42;                                  // how far the arm turns up, in radians
-const WARN = 1.1, TURN = 2.4;                       // seconds that the lamps flash before the arm moves, and that the arm needs
-const AHEAD = 5.5;                                  // seconds before the train arrives that the lamps start: more than WARN + TURN
+const WARN = 0.3, TURN = 1.15;                      // seconds that the lamps flash before the arm moves, and that the arm needs
+// The gate closes late, when the train is near, so that one who follows the train sees it close.
+const AHEAD = 2.3, NEAR = 9;                        // the lamps start this many seconds before the train arrives (more than WARN + TURN), and at least this far ahead of it: it can be speeding up
 
 /** Where the train is: its front along the track, its length and its speed. */
 export interface Passing { front: number; length: number; speed: number }
@@ -94,7 +96,7 @@ export function buildCrossing(group: Group, track: Track, island: Island) {
     update(time: number, dt: number, train: Passing) {
       const L = track.length, over = 2 * HALF + train.length + 0.8;
       const ahead = (((middle - HALF - train.front) % L) + L) % L;               // how far the train still has to go to the deck
-      const notice = Math.min(L - over - 5, Math.max(4, train.speed * AHEAD));
+      const notice = Math.min(L - over - 5, Math.max(NEAR, train.speed * AHEAD));
       if (ahead < notice || ahead > L - over) { if (!closing) reachNow = notice; closing = true; }
       else if (ahead > reachNow) closing = false;
       if (shut < 0) { shut = closing ? 1 : 0; warned = WARN; }                    // the first frame

@@ -1,10 +1,12 @@
 // All sound of the island, made with the Web Audio API: the whistle, the train, the animals of the swamp, and the song (music.ts).
 import { BAR, Music } from './music';
 
-// The whistle: three notes and some breath, twice.
+// The whistle: three notes and some breath. Each time it is another signal: seconds of each blow.
+const SIGNALS = [[0.3, 0.95], [1.3], [0.2, 0.2, 0.75], [0.6, 0.6], [0.18, 0.18], [0.95, 0.25], [0.45]], PAUSE = 0.13;
+let signal = 0;
 let ctx: AudioContext | null = null;
 
-function toot(audio: AudioContext, start: number, length: number) {
+function toot(audio: AudioContext, start: number, length: number, pitch: number) {
   const out = audio.createGain(), low = audio.createBiquadFilter();
   low.type = 'lowpass'; low.frequency.value = 2200;
   out.gain.setValueAtTime(0, start);
@@ -12,7 +14,7 @@ function toot(audio: AudioContext, start: number, length: number) {
   out.gain.setValueAtTime(0.16, start + length - 0.12);
   out.gain.linearRampToValueAtTime(0, start + length);
   low.connect(out).connect(audio.destination);
-  for (const f of [392, 466, 587]) {
+  for (const f of [392 * pitch, 466 * pitch, 587 * pitch]) {
     const osc = audio.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(f * 0.95, start);
@@ -36,15 +38,21 @@ export function whistle() {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
-    toot(ctx, ctx.currentTime + 0.02, 0.3);
-    toot(ctx, ctx.currentTime + 0.45, 0.95);
+    signal = (signal + 1 + Math.floor(Math.random() * (SIGNALS.length - 1))) % SIGNALS.length;      // never the same twice in a row
+    const pitch = 0.96 + Math.random() * 0.08;
+    let at = ctx.currentTime + 0.02;
+    for (const blow of SIGNALS[signal]) {
+      const long = blow * (0.85 + Math.random() * 0.35);
+      toot(ctx, at, long, pitch);
+      at += long + PAUSE;
+    }
   } catch { /* no sound on this device */ }
 }
 
 /** What the train does at this moment. */
 export interface TrainNow { speed: number; s: number; near: number; side: number; tunnel: boolean; night: boolean }
 
-/** The sounds that go on by themselves. They are off until the visitor turns them on: a page must not make noise by surprise. */
+/** The sounds that go on by themselves. */
 export class Sound {
   on = false;
   private readonly audio: BaseAudioContext;
@@ -184,14 +192,25 @@ export class Sound {
   }
 }
 
-/** The sound of this page, or null when the device has none. Call it from a click: browsers allow no sound before one. */
+/** The sound of this page, or null when the device has none. It can stay silent at first: see `wake`. */
 export function openSound(): Sound | null {
   try {
     ctx ??= new AudioContext();
-    void ctx.resume();
     return new Sound(ctx);
   } catch { return null; }
 }
+
+/** Starts the sound and calls `heard` when it really plays. Most browsers allow that only after a click or a key; call it again from one. */
+export function wake(heard: () => void) {
+  if (!ctx) return;
+  const audio = ctx, tell = () => { if (audio.state === 'running') heard(); };
+  audio.onstatechange = tell;
+  tell();
+  if (!document.hidden) void audio.resume();
+}
+
+/** Whether the browser lets this page play now. Sounds made before that would all come at once later. */
+export const awake = () => ctx?.state === 'running';
 
 /** A page that nobody looks at is silent. */
 export function hush(quiet: boolean) {
