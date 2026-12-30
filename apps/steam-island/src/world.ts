@@ -6,7 +6,8 @@ import { buildScenery } from './scenery';
 import type { StationId, StationModels } from './stations';
 import { whistle as playWhistle } from './sound';
 import { Track } from './track';
-import { CHIMNEY, NOSE, Smoke, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
+import { Smoke } from './smoke';
+import { CHIMNEY, NOSE, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
 
 /** 'tour' looks at the train from outside the island: close at a station, from further away on the ride. */
 export type View = 'tour' | 'orbit' | 'chase' | 'cab';
@@ -57,7 +58,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   sun.shadow.normalBias = 0.06;
   scene.add(hemi, sun);
 
-  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge), train = new Train(assets.train), smoke = new Smoke();
+  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240, sun.position);
   const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
@@ -80,7 +81,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
   let goal: { s: number; arrived: () => void } | null = null, held = false, ride = 0, cover = 0, stop = start.at, aim = AIM[stop];   // held: the visitor turned the tour camera by hand
-  let view: View = 'orbit', want = 0, speed = 0, s = place(start.at), night = start.night ? 1 : 0, nightWant = night, puffAt = 0, idle = 0;
+  let view: View = 'orbit', want = 0, speed = 0, s = place(start.at), night = start.night ? 1 : 0, nightWant = night, due = 0;
   let last = performance.now(), time = 0, frame = 0, width = 0, height = 0;
   const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3(), look = new Vector3();
   const middleOfIsland = controls.target.clone();
@@ -96,6 +97,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     train.headlight.intensity = 120 * k;
     train.headlight.visible = lights;
     scenery.setNight(k, lights);
+    smoke.setNight(k);
   }
   applyNight(night);
 
@@ -172,15 +174,17 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     train.place(track, s);
     island.updateMatrixWorld(true);
 
-    // One puff for every stretch of track; a standing locomotive lets out a small one now and then.
+    // A thin thread of smoke when the locomotive stands. When it drives, more of it, thicker, and in beats, as from its cylinders.
     const hidden = track.along(tunnelIn, s + CHIMNEY.z) > -0.3 && track.along(s + CHIMNEY.z, tunnelOut) > -0.4;
-    puffAt += speed * dt; idle += dt;
     track.tangent(s, dir);
-    if (!hidden && (puffAt > 0.8 || (speed < 0.3 && idle > 0.9))) {
-      island.worldToLocal(train.locomotive.localToWorld(a.copy(CHIMNEY)));
-      const k = Math.min(1, speed / 3);
-      smoke.emit(a, dir.x * speed * 0.3 + (Math.random() - 0.5) * 0.3, 1.5 + k * 0.9, dir.z * speed * 0.3 + (Math.random() - 0.5) * 0.3, 0.42 + 0.35 * k + Math.random() * 0.15, 2.6 + Math.random());
-      puffAt = 0; idle = 0;
+    const k = Math.min(1, speed / 3), beat = 1 - k + 2 * k * Math.sin(s * 2.6) ** 2;
+    due = hidden ? 0 : due + dt * (11 + 45 * k) * beat * (small ? 0.55 : 1);
+    if (due >= 1) island.worldToLocal(train.locomotive.localToWorld(a.copy(CHIMNEY)));
+    for (; due >= 1; due--) {
+      const back = Math.random() * speed * dt, wide = 0.25 + 0.25 * k;      // the train moved during this frame, so the particles start along that stretch
+      b.copy(a).addScaledVector(dir, -back);
+      smoke.emit(b, dir.x * speed * 0.3 + (Math.random() - 0.5) * wide, 1.3 + k * (0.9 + Math.random() * 0.8), dir.z * speed * 0.3 + (Math.random() - 0.5) * wide,
+        (0.55 + 0.45 * k + Math.random() * 0.3) * (small ? 1.15 : 1), 2.4 + Math.random() * 1.4, 0.5 + 0.14 * k);
     }
     smoke.update(dt);
     scenery.update(time, dt, { front: s + NOSE, length: TRAIN_LENGTH, speed });
@@ -255,9 +259,9 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     },
     whistle() {
       playWhistle();
-      for (let i = 0; i < 7; i++) {
-        island.worldToLocal(train.locomotive.localToWorld(a.copy(WHISTLE)));
-        smoke.emit(a, (Math.random() - 0.5) * 1.2, 2.2 + Math.random() * 1.5, (Math.random() - 0.5) * 1.2, 0.22 + Math.random() * 0.14, 1 + Math.random() * 0.6);
+      island.worldToLocal(train.locomotive.localToWorld(a.copy(WHISTLE)));
+      for (let i = 0; i < 22; i++) {
+        smoke.emit(a, (Math.random() - 0.5) * 1.1, 1.6 + Math.random() * 3, (Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.25, 0.8 + Math.random() * 0.7, 0.75);
       }
     },
     dispose() {
