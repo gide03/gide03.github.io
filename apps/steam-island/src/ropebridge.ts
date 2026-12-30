@@ -1,73 +1,89 @@
-// The small rope bridge from the garden to the foot of the big tree: steps and a landing, boards that hang between two pairs of posts, and a
-// platform against the trunk. tools/cut-tree.py takes the old one out of the island model.
-import { BoxGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, TubeGeometry, Vector3, type BufferGeometry, type Material } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { flat } from './parts';
+// The rope bridge from the garden to the foot of the big tree (public/models/rope-bridge.glb), with four picture frames along its far side.
+// The model is small and lies along its own x axis, the tree end at -x; here it is put where the old bridge stood.
+// tools/cut-tree.py takes the old one out of the island model.
+import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { track } from './progress';
 
 const START = new Vector3(2.7, 0, 1.8), TURN = -21.8 * Math.PI / 180;   // where it meets the trunk; its x axis points away from the tree
-const NEAR = 0.3, FAR = 3.4;                                            // the two pairs of posts, along the bridge
-const SIDE = 0.66;                                                      // the posts and the ropes, sideways
-const DECK = 0.74, SAG = 0.26;                                          // height of the deck at the posts, and how much lower it hangs in the middle
-const RAIL = 0.72;                                                      // height of the hand rope above the deck
-const GROUND = -0.45;                                                   // the legs end here, in the ground
-const BOARDS = [0x8a6240, 0x7c5636, 0x966c47];
+const SCALE = 105, ALONG = 2.8, UP = 0;                                 // the size of the model, and where its middle is along the bridge
+export const STAND = 0.62;                                                     // how far in front of a picture the visitor stands
+const PHOTOS = ['photos/wedding-1.webp', 'photos/wedding-2.webp', 'photos/wedding-3.webp'];
+export const FRAMES = 4, FRAME = 10 / 13;                               // how many pictures, and their width over their height
 
-export function buildRopeBridge(group: Group) {
+export interface PhotoBridge {
+  /** For each frame: where the visitor stands and the middle of the picture, in the frame of the island; and half the height of the picture. */
+  frames: { eye: Vector3; at: Vector3 }[];
+  half: number;
+  setLight(lamps: number, lights: boolean): void;
+}
+
+export async function loadRopeBridge(): Promise<Group> {
+  const { scene } = await track('rope-bridge', 180, arrived => new GLTFLoader().loadAsync('models/rope-bridge.glb', arrived));
+  return scene;
+}
+
+/** The last frame has no photo: it shows the date. */
+function dateCard(): Texture {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = 400; c.height = 520;
+  g.fillStyle = '#f6efe2'; g.fillRect(0, 0, 400, 520);
+  g.strokeStyle = '#b89a6a'; g.lineWidth = 3; g.strokeRect(22, 22, 356, 476);
+  g.fillStyle = '#b0503f'; g.textAlign = 'center';
+  g.font = '64px Georgia, serif'; g.fillText('\u2665', 200, 190);
+  g.fillStyle = '#4a3a2c';
+  g.font = '50px Georgia, serif'; g.fillText('20 \u00b7 12 \u00b7 2025', 200, 300);
+  return new CanvasTexture(c);
+}
+
+export function addRopeBridge(group: Group, model: Group): PhotoBridge {
   const bridge = new Group();
+  bridge.name = 'rope-bridge';
   bridge.position.copy(START);
   bridge.rotation.y = TURN;
+  model.position.set(ALONG, UP, 0);
+  model.scale.setScalar(SCALE);
+  bridge.add(model);
   group.add(bridge);
-  const part = (material: Material, shapes: BufferGeometry[]) => {
-    const m = new Mesh(mergeGeometries(shapes), material);
-    for (const g of shapes) g.dispose();
-    m.castShadow = m.receiveShadow = true;
-    bridge.add(m);
-  };
-  const box = (x: number, y: number, z: number, w: number, h: number, d: number) => new BoxGeometry(w, h, d).translate(x, y, z);
+  bridge.updateMatrixWorld(true);
 
-  // Boards, each in one of three tones of wood.
-  const boards: BufferGeometry[] = [];
-  const board = (g: BufferGeometry) => {
-    const c = new Color(BOARDS[boards.length * 7 % 5 % 3]), n = g.getAttribute('position').count;
-    g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-    boards.push(g);
-  };
-  /** Height of the hanging deck: 0 at the posts, -SAG halfway. */
-  const hang = (x: number) => SAG * (((x - (NEAR + FAR) / 2) / ((FAR - NEAR) / 2)) ** 2 - 1);
-  const count = 13, first = NEAR + 0.14, step = (FAR - NEAR - 0.28) / (count - 1);
-  for (let i = 0; i < count; i++) {
-    const x = first + i * step, slope = Math.atan2(hang(x + 0.05) - hang(x - 0.05), 0.1);
-    board(new BoxGeometry(step - 0.035, 0.06, 1.24 + 0.05 * (i % 3 - 1)).rotateZ(slope).translate(x, DECK - 0.03 + hang(x), 0));
-  }
-  for (let x = -0.85; x < NEAR + 0.1; x += 0.23) board(box(x, DECK - 0.03, 0, 0.2, 0.06, 1.5));       // the platform; its inner end is in the trunk
-  for (let x = FAR + 0.02; x < FAR + 0.6; x += 0.23) board(box(x, DECK - 0.03, 0, 0.2, 0.06, 1.5));   // the landing
-  for (const [x, y] of [[4.1, 0.5], [4.38, 0.26], [4.66, 0.02]]) board(box(x, y, 0, 0.3, 0.07, 1.16));   // the steps
-  part(flat(0xffffff, { vertexColors: true }), boards);
-
-  // Beams, legs and posts.
-  const beams: BufferGeometry[] = [box(-0.25, DECK - 0.13, 0.5, 1.2, 0.14, 0.12), box(-0.25, DECK - 0.13, -0.5, 1.2, 0.14, 0.12), box(FAR + 0.24, DECK - 0.13, 0.5, 0.66, 0.14, 0.12), box(FAR + 0.24, DECK - 0.13, -0.5, 0.66, 0.14, 0.12)];
-  for (const z of [-0.5, 0.5]) {
-    beams.push(new BoxGeometry(1.3, 0.16, 0.08).rotateZ(-0.71).translate(4.36, 0.16, z));             // the sides of the steps
-    beams.push(new CylinderGeometry(0.055, 0.065, DECK - GROUND, 7).translate(FAR + 0.48, (DECK + GROUND) / 2 - 0.08, z));
-  }
-  for (const x of [NEAR, FAR]) for (const z of [-SIDE - 0.08, SIDE + 0.08]) {
-    const top = DECK + RAIL + 0.16;
-    beams.push(new CylinderGeometry(0.095, 0.115, top - GROUND, 8).translate(x, (top + GROUND) / 2, z), new ConeGeometry(0.125, 0.12, 8).translate(x, top + 0.06, z));
-  }
-  part(flat(0x5b4130), beams);
-
-  // Ropes: a hand rope, a middle rope and a carrying rope on each side, thin ropes between them, and turns of rope round the posts.
-  const ropes: BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    const z = side * SIDE;
-    const line = (above: number, r: number) => ropes.push(new TubeGeometry(
-      new CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const x = NEAR + (FAR - NEAR) * i / 8; return new Vector3(x, DECK + above + hang(x), z); })), 24, r, 6));
-    line(RAIL, 0.034); line(RAIL / 2, 0.022); line(-0.06, 0.034);
-    for (let i = 1; i < count - 1; i += 2) {
-      const x = first + i * step;
-      ropes.push(new CylinderGeometry(0.016, 0.016, RAIL + 0.06, 5).translate(x, DECK + hang(x) + RAIL / 2 - 0.03, z));
+  const glow: MeshStandardMaterial[] = [], lamps: PointLight[] = [], prints: MeshBasicMaterial[] = [];
+  const frames: PhotoBridge['frames'] = [];
+  let half = 0;
+  const loader = new TextureLoader();
+  model.traverse(o => {
+    if (o.name.startsWith('light_')) {
+      const l = new PointLight(0xffc27a, 0, 7, 1.6);
+      o.getWorldPosition(l.position);
+      group.worldToLocal(l.position);
+      lamps.push(l);
     }
-    for (const x of [NEAR, FAR]) for (const y of [RAIL - 0.05, RAIL, RAIL + 0.05]) ropes.push(new CylinderGeometry(0.125, 0.125, 0.045, 9).translate(x, DECK + y, side * (SIDE + 0.08)));
-  }
-  part(flat(0xd2b480), ropes);
+    if (!(o instanceof Mesh)) return;
+    const n = Number(/^photo_(\d)/.exec(o.name)?.[1] ?? 0);
+    if (!n) {
+      o.castShadow = o.receiveShadow = true;
+      for (const m of [o.material].flat()) if (m instanceof MeshStandardMaterial && m.name === 'lamp_glow' && !glow.includes(m)) glow.push(m);
+      return;
+    }
+    // A picture is shown as it is: no light of the scene falls on it, only the night dims it.
+    const print = new MeshBasicMaterial({ color: 0xe9e2d4, toneMapped: false });
+    const show = (t: Texture) => { t.flipY = false; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; print.map = t; print.needsUpdate = true; };
+    if (PHOTOS[n - 1]) loader.load(PHOTOS[n - 1], show); else show(dateCard());
+    o.material = print;
+    prints.push(print);
+    o.geometry.computeBoundingBox();
+    const box = o.geometry.boundingBox!, at = o.localToWorld(box.getCenter(new Vector3())), front = o.localToWorld(box.getCenter(new Vector3()).setZ(box.max.z + 1)).sub(at).normalize();
+    half = (box.max.y - box.min.y) * SCALE / 2;
+    frames[n - 1] = { eye: group.worldToLocal(at.clone().addScaledVector(front, STAND)), at: group.worldToLocal(at) };
+  });
+  for (const l of lamps) group.add(l);
+
+  return {
+    frames, half,
+    setLight(k, lights) {
+      for (const m of glow) m.emissiveIntensity = 0.15 + 2.6 * k;
+      for (const l of lamps) { l.intensity = 3.5 * k; l.visible = lights; }
+      for (const p of prints) p.color.setScalar(0.92 - 0.3 * k);
+    }
+  };
 }

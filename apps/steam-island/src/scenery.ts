@@ -12,7 +12,7 @@ import { buildFireflies } from './glow';
 import { Island, type IslandAssets } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
-import { buildRopeBridge } from './ropebridge';
+import { addRopeBridge, type PhotoBridge } from './ropebridge';
 import { buildStations, type Station, type StationModels } from './stations';
 import { HALF_GAUGE, RAIL_TOP, sweep, type Track } from './track';
 import { buildTunnel } from './tunnel';
@@ -22,12 +22,13 @@ export interface Scenery {
   group: Group;        // moves with the island
   sky: Group;          // stays where it is
   stations: Station[];
+  photos: PhotoBridge;
   update(time: number, dt: number, train: Passing): void;
   /** `lights`: whether the lamps take part. */
   setLight(light: Light, lights: boolean): void;
 }
 
-export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group, small: boolean): Scenery {
+export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group, ropeBridge: Group, small: boolean): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
   const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -74,7 +75,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
 
   buildTunnel(group, track, onTrack);
   addBridge(group, bridge);
-  buildRopeBridge(group);
+  const photos = addRopeBridge(group, ropeBridge);
   const water = buildWater(group, island);
   const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
 
@@ -124,7 +125,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
   group.add(birds.mesh, fireflies.mesh);
 
   return {
-    group, sky, stations: stations.list,
+    group, sky, stations: stations.list, photos,
     update(time, dt, train) {
       stations.update(time, dt);
       water.update(time);
@@ -140,6 +141,7 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     },
     setLight(light, lights) {
       stations.setNight(light.lamps, lights);
+      photos.setLight(light.lamps, lights);
       birds.setNight(light.night > 0.5, !opened);
       fireflies.setNight(light.night);
       opened = true;

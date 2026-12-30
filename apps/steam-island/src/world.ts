@@ -3,6 +3,7 @@ import { ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, 
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIGHT, type Time } from './daylight';
 import { BOTTOM, RADIUS, smallScreen, TOP, TUNNEL, type IslandAssets } from './island';
+import { FRAME, STAND } from './ropebridge';
 import { buildScenery } from './scenery';
 import type { StationId, StationModels } from './stations';
 import { awake, hush, openSound, wake, whistle as playWhistle, type Sound } from './sound';
@@ -11,7 +12,7 @@ import { Smoke } from './smoke';
 import { CHIMNEY, NOSE, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
 
 /** 'tour' looks at the train from outside the island: it stands back at a station and follows the train on the ride. */
-export type View = 'tour' | 'orbit' | 'chase' | 'cab';
+export type View = 'tour' | 'orbit' | 'chase' | 'cab' | 'photos';
 export interface World {
   /** The first picture can be drawn. */
   ready: Promise<void>;
@@ -22,6 +23,8 @@ export interface World {
   /** Height in pixels that the page covers at the bottom; the tour view keeps the train above it. */
   setCover(px: number): void;
   setView(v: View): void;
+  /** Which picture on the rope bridge the 'photos' view stands in front of, from 0. */
+  setPhoto(i: number): void;
   setTime(t: Time): void;
   whistle(): void;
   /** The train, the animals and the song. Calls `heard` when they really play: a browser can wait for the first click. */
@@ -34,7 +37,7 @@ const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour c
 const WAIT = 9.5;       // how far behind the tunnel it waits for the train
 const AIM: Record<StationId, number> = { metering: 0, robotics: 2.6, blog: 0 };   // where the tour camera looks at a station, ahead of the train: the robot arm stands there
 
-export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels; bridge: Group }
+export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels; bridge: Group; ropeBridge: Group }
 
 /**
  * The train comes out of the tunnel at full speed; send it to its first station with `goTo`. A visitor who wants little motion (`calm`) finds it standing at `at`.
@@ -61,7 +64,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   sun.shadow.normalBias = 0.06;
   scene.add(hemi, sun);
 
-  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge, small), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240);
+  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge, assets.ropeBridge, small), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240);
   const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
@@ -84,7 +87,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
   let goal: { s: number; arrived: () => void } | null = null, held = false, cover = 0, stop = start.at;   // held: the visitor turned the tour camera by hand
-  let view: View = 'orbit', want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 4, due = 0;
+  let view: View = 'orbit', photo = 0, shot = 0, want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 4, due = 0;
   const light = LIGHT[start.time].clone();
   let lightFrom = light, lightTo = LIGHT[start.time], turned = 1;     // turned: how far the light has gone from one time of the day to the next
   let tootAt = Infinity;         // when the driver blows the whistle, on the clock `time`
@@ -118,9 +121,12 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   }
 
   function lens() {
-    const wide = view === 'cab' ? 64 : 42;
-    camera.fov = width < height ? Math.min(82, wide * (height / width) ** 0.75) : wide;   // a tall screen needs a wider view to show the whole island
-    if (view === 'tour' && cover) camera.setViewOffset(width, height, 0, Math.min(cover, height * 0.6) / 2, width, height); else camera.clearViewOffset();
+    const wide = view === 'cab' ? 64 : 42, half = scenery.photos.half * 1.6;     // a picture with some room round it
+    if (view === 'photos') camera.fov = 2 * Math.atan(Math.max(half, half * FRAME / (width / height)) / STAND) * 180 / Math.PI;
+    else camera.fov = width < height ? Math.min(82, wide * (height / width) ** 0.75) : wide;   // a tall screen needs a wider view to show the whole island
+    if (view === 'tour' && cover) camera.setViewOffset(width, height, 0, Math.min(cover, height * 0.6) / 2, width, height);
+    else if (view === 'photos') camera.setViewOffset(width, height, 0, height * 0.08, width, height);     // the buttons are below the picture
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
 
@@ -229,6 +235,14 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
     if (view === 'orbit' || (view === 'tour' && held && !goal)) controls.update();
     else if (view === 'tour') follow(dt);
+    else if (view === 'photos') {
+      // The visitor walks along the bridge from one picture to the next.
+      const f = scenery.photos.frames, last = f.length - 1;
+      shot += (photo - shot) * (1 - Math.exp(-dt * 4));
+      const i = Math.min(last - 1, Math.max(0, Math.floor(shot))), k = shot - i;
+      island.localToWorld(camera.position.lerpVectors(f[i].eye, f[i + 1].eye, k));
+      camera.lookAt(island.localToWorld(a.lerpVectors(f[i].at, f[i + 1].at, k)));
+    }
     else if (view === 'chase') {
       train.locomotive.getWorldPosition(a);
       outward.set(dir.z, 0, -dir.x);
@@ -250,7 +264,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       island.localToWorld(a.copy(st.anchor));
       const far = camera.position.distanceTo(a) > middle + 4;
       a.project(camera);
-      el.hidden = a.z > 1 || Math.abs(a.x) > 1.2 || Math.abs(a.y) > 1.2;
+      el.hidden = view === 'photos' || a.z > 1 || Math.abs(a.x) > 1.2 || Math.abs(a.y) > 1.2;
       el.classList.toggle('far', far);
       const x = Math.min(width - 64, Math.max(64, (a.x + 1) / 2 * width));   // a name near the side of the screen stays whole
       el.style.transform = `translate(${x.toFixed(1)}px,${((1 - a.y) / 2 * height).toFixed(1)}px)`;
@@ -292,7 +306,9 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       lens();
       if (v === 'orbit') { controls.target.copy(middleOfIsland); camera.position.copy(orbitFrom); controls.update(); }
       if (v === 'tour') { controls.autoRotate = false; follow(0, true); }
+      if (v === 'photos') shot = photo;
     },
+    setPhoto(i) { photo = Math.min(scenery.photos.frames.length - 1, Math.max(0, i)); },
     setTime(t) {
       if (lightTo === LIGHT[t]) return;
       lightFrom = light.clone(); lightTo = LIGHT[t]; turned = 0;
