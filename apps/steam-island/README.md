@@ -2,7 +2,7 @@
 
 A diorama in the browser: a steam train runs around a floating island, through a tunnel and past three stations.
 Each station stands for one kind of project in the portfolio. The page is a tour: the train starts at Metering, and the button on the card drives it on to Robotics and to Personal blog.
-A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night.
+A station without a demo is marked as ongoing. "Explore freely" opens the controls for speed and view. It is day until the visitor chooses night. The sky is dark in both; day and night change the light on the island.
 Drawn with three.js. The island and the train are models. The track, the tunnel portal, the things at the stations, the clouds and the smoke are built by code.
 
 | File | Purpose |

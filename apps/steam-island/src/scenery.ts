@@ -118,14 +118,13 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     });
   }
 
-  // Stars, for the night.
+  // Stars. The sky is dark by day too.
   const starPos = new Float32Array(500 * 3);
   for (let i = 0; i < 500; i++) P.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(300).toArray(starPos, i * 3);
   const starGeometry = new BufferGeometry();
   starGeometry.setAttribute('position', new BufferAttribute(starPos, 3));
-  const starMaterial = new PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
+  const starMaterial = new PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false });
   const stars = new Points(starGeometry, starMaterial);
-  stars.visible = false;
   sky.add(stars);
 
   return {
@@ -143,8 +142,6 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     },
     setNight(k, lights) {
       stations.setNight(k, lights);
-      starMaterial.opacity = k;
-      stars.visible = k > 0.01;
       white.color.setScalar(1 - 0.35 * k);
     }
   };

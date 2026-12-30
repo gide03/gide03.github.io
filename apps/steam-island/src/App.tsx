@@ -103,9 +103,7 @@ export function App() {
   const foot = <footer className="foot">© 2026 Gidion</footer>;
 
   return (
-    <div className={`app${night ? ' is-night' : ''}${tour ? ' touring' : ''}`}>
-      <div className="sky day" />
-      <div className="sky dark" />
+    <div className={tour ? 'app touring' : 'app'}>
       <canvas ref={canvas} role="img" aria-label={t.stage} />
       <header className="top">
         <h1 className="brand">{t.title}</h1>
