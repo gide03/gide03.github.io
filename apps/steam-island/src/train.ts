@@ -1,9 +1,10 @@
 // The train: four models that share one material, placed along the track.
 import {
-  Box3, Group, Mesh, MeshStandardMaterial, Object3D, SpotLight, SRGBColorSpace, TextureLoader, Vector3,
+  Box3, Group, Mesh, MeshStandardMaterial, Object3D, PointLight, SpotLight, SRGBColorSpace, TextureLoader, Vector3,
   type Texture
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildGlare } from './glow';
 import { smallScreen } from './island';
 import { track } from './progress';
 import { RAIL_TOP, type Track } from './track';
@@ -15,6 +16,7 @@ export const TRAIN_LENGTH = VEHICLES.reduce((sum, [, length]) => sum + length + 
 export const NOSE = VEHICLES[0][1] / 2;   // from the middle of the locomotive, which is where the train is, to its front
 const CRANK = 0.13;       // how far the rods sit from the middle of the driving wheels
 export const CHIMNEY = new Vector3(0, 2.72, 1.25);   // top of the chimney, in the frame of the locomotive
+const LAMP = new Vector3(0, 1.98, 2.15);   // the headlight, in front of the chimney
 export const WHISTLE = new Vector3(0, 2.45, -0.2);
 
 export interface TrainAssets { models: Group[]; colour: Texture }
@@ -34,7 +36,10 @@ export async function loadTrain(): Promise<TrainAssets> {
 export class Train {
   readonly group = new Group();
   readonly locomotive: Group;
-  readonly headlight = new SpotLight(0xffe2a8, 0, 26, 0.55, 0.7, 1.4);
+  // The headlight: a wide soft cone on the track ahead, a glow on the things around it, and the glare of the lamp itself.
+  private readonly beam = new SpotLight(0xffe2a8, 0, 15, 1.05, 1, 1.2);
+  private readonly spill = new PointLight(0xffd08a, 0, 10, 1.3);
+  private readonly glare = buildGlare();
   private readonly cars: { model: Group; behind: number; bogie: number }[] = [];
   // The models name their wheels wheel_N and the rods between the driving wheels rod_N.
   private readonly wheels: { part: Object3D; radius: number }[] = [];
@@ -65,9 +70,19 @@ export class Train {
       this.group.add(model);
     });
     this.locomotive = this.cars[0].model;
-    this.headlight.position.set(0, 1.75, 2.3);
-    this.headlight.target.position.set(0, 0.4, 14);
-    this.locomotive.add(this.headlight, this.headlight.target);
+    this.beam.position.copy(LAMP);
+    this.beam.target.position.set(0, 0, LAMP.z + 5);
+    this.spill.position.set(0, LAMP.y + 0.5, LAMP.z + 0.9);
+    this.glare.mesh.position.copy(LAMP);
+    this.locomotive.add(this.beam, this.beam.target, this.spill, this.glare.mesh);
+  }
+
+  /** The headlight, from 0 to 1. `lights`: whether it takes part at all (see setNight of the stations). */
+  setLamp(k: number, lights: boolean) {
+    this.beam.intensity = 45 * k;
+    this.spill.intensity = 9 * k;
+    this.beam.visible = this.spill.visible = lights;
+    this.glare.setPower(k);
   }
 
   /** Puts the middle of the locomotive at distance s along the track. Each vehicle rests on two points, like bogies. */
