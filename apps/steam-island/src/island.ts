@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { track } from './progress';
 
 // Places on the island, as angles of the model (degrees, counter-clockwise from +x, seen from above).
-export const TUNNEL = { from: 123.5, to: 151 };   // the track is under rock between these; the rock is hollow only from 137 on
+export const TUNNEL = { from: 119, to: 151 };     // the track is under rock between these
 export const RADIUS = 20;                         // the island reaches this far from its centre
 export const TOP = 20.5;                          // and this far above and below the track bed
 export const BOTTOM = -17.5;

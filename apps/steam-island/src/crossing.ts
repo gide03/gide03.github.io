@@ -9,7 +9,7 @@ import type { Island } from './island';
 import { flat } from './parts';
 import { sweep, type Track } from './track';
 
-export const MIDDLE = 332.4;
+const MIDDLE = 332.4;
 const HALF = 1.72;                  // the deck: its middle, and how far it reaches along the track each way
 const POST: [number, number] = [339.7, 2.6];
 const PIVOT: [number, number] = [336.7, 2.45];      // the machine that turns the arm
