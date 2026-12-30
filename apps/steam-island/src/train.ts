@@ -1,6 +1,6 @@
-// The train: four models that share one material, placed along the track, and the smoke of the locomotive.
+// The train: four models that share one material, placed along the track.
 import {
-  Box3, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, SpotLight, SRGBColorSpace, TextureLoader, Vector3,
+  Box3, Group, Mesh, MeshStandardMaterial, Object3D, SpotLight, SRGBColorSpace, TextureLoader, Vector3,
   type Texture
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -86,52 +86,5 @@ export class Train {
       r.part.position.y = r.y + CRANK * Math.cos(turn);
       r.part.position.z = r.z + CRANK * Math.sin(turn);
     }
-  }
-}
-
-const PUFFS = 72;
-
-export class Smoke {
-  readonly mesh: InstancedMesh;
-  private readonly p = new Float32Array(PUFFS * 3);
-  private readonly v = new Float32Array(PUFFS * 3);
-  private readonly age = new Float32Array(PUFFS).fill(1e9);
-  private readonly life = new Float32Array(PUFFS).fill(1);
-  private readonly size = new Float32Array(PUFFS);
-  private readonly dummy = new Object3D();
-  private next = 0;
-
-  constructor() {
-    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshStandardMaterial({ color: 0xf3f3f3, roughness: 1, flatShading: true, transparent: true, opacity: 0.9 }), PUFFS);
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
-    this.update(0);
-  }
-
-  emit(at: Vector3, vx: number, vy: number, vz: number, size: number, life: number) {
-    const i = this.next;
-    this.next = (i + 1) % PUFFS;
-    at.toArray(this.p, i * 3);
-    this.v.set([vx, vy, vz], i * 3);
-    this.age[i] = 0; this.life[i] = life; this.size[i] = size;
-  }
-
-  update(dt: number) {
-    const { p, v, dummy } = this, slow = Math.exp(-dt * 0.9);
-    for (let i = 0; i < PUFFS; i++) {
-      const t = (this.age[i] += dt) / this.life[i], o = i * 3;
-      if (t >= 1) dummy.scale.setScalar(0);
-      else {
-        v[o] = v[o] * slow + 0.25 * dt; v[o + 1] = v[o + 1] * slow + 0.5 * dt; v[o + 2] *= slow;   // slows down, rises, drifts with the wind
-        p[o] += v[o] * dt; p[o + 1] += v[o + 1] * dt; p[o + 2] += v[o + 2] * dt;
-        const grow = Math.min(1, t / 0.45), fade = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4) ** 2;
-        dummy.scale.setScalar(this.size[i] * (0.3 + 0.7 * grow * (2 - grow)) * fade);
-      }
-      dummy.position.fromArray(p, o);
-      dummy.rotation.set(i, this.age[i] * 0.4, i * 2);
-      dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, dummy.matrix);
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

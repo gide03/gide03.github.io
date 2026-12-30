@@ -74,6 +74,8 @@ th{font-weight:600;padding-right:1rem}td{color:var(--mute)}
 .foot{position:sticky;top:100vh;padding-bottom:1.5rem;color:var(--mute);font-size:.92rem}
 .foot p{border-top:1px solid var(--line);padding-top:1.2rem}
 
+/* The sky of the picture is dark in both modes, so the words on it are light. */
+@media (min-width:56.01rem){.ticket{--ink:#e6ecf0;--mute:#b3c0cb;--accent:#7fb2ee;--on-accent:#0c1722;color:var(--ink)}}
 @media (max-width:56rem){
   .hero{grid-template-columns:minmax(0,1fr)}
   .view img{aspect-ratio:4/3;object-fit:cover;object-position:65% 50%}

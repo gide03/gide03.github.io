@@ -15,7 +15,8 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/water.ts` | The water of the pond: a sheet of flat triangles that moves, coloured by depth, with foam at the banks |
 | `src/ropebridge.ts` | The small rope bridge from the garden to the foot of the big tree |
 | `src/crossing.ts` | The level crossing: deck, post with cross and lamps, and the barrier that closes before the train comes and opens behind it |
-| `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods, and makes the smoke |
+| `src/train.ts` | Loads the four vehicles, places each on two points of the track, turns the wheels and moves the rods |
+| `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
 | `src/sound.ts` | The whistle, made with the Web Audio API |
