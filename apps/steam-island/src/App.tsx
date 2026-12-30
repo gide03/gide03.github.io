@@ -27,6 +27,7 @@ export function App() {
   const [riding, setRiding] = useState(false);
   const [view, setView] = useState<View>('tour');
   const [night, setNight] = useState(firstNight);
+  const [loud, setLoud] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLElement>(null);
   const world = useRef<World | null>(null);
@@ -58,7 +59,6 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#0b1230' : '#8fc7ee');
     try { localStorage.setItem('steam-island-sky', night ? 'night' : 'day'); } catch { /* storage can be blocked */ }
   }, [night]);
 
@@ -93,6 +93,9 @@ export function App() {
     world.current?.setNight(on);
   }
 
+  const sound = (
+    <button type="button" className="chip" aria-pressed={loud} onClick={() => { setLoud(!loud); world.current?.setSound(!loud); }}>{t.sound}</button>
+  );
   const sky = (
     <div className="seg" role="group" aria-label={t.sky}>
       <button type="button" aria-pressed={!night} onClick={() => dusk(false)}>{t.day}</button>
@@ -150,6 +153,7 @@ export function App() {
           </div>
           <div className="row">
             {sky}
+            {sound}
             <button type="button" className="chip" onClick={() => explore(true)}>{t.explore}</button>
           </div>
           {foot}
@@ -171,6 +175,7 @@ export function App() {
               {VIEWS.map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => look(v)}>{t.views[v]}</button>)}
             </div>
             {sky}
+            {sound}
             <button type="button" className="chip" onClick={() => world.current?.whistle()}>{t.whistle}</button>
             <button type="button" className="chip" onClick={() => explore(false)}>{t.back2tour}</button>
           </div>

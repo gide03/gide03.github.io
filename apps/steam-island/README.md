@@ -21,7 +21,8 @@ Drawn with three.js. The island and the train are models. The track, the tunnel 
 | `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
 | `src/world.ts` | The one frame loop: train, smoke, day and night, the ride to a station, and the four views (tour, island, follow, cab) |
 | `src/progress.ts` | Counts how much of the models and pictures has arrived, for the bar on the loading screen |
-| `src/sound.ts` | The whistle, made with the Web Audio API |
+| `src/sound.ts` | The whistle, the train, and the frogs, crickets and birds, made with the Web Audio API. Off until the visitor turns it on |
+| `src/music.ts` | The song: chords, tune and instruments. No sound files, so nothing to download and no licence to keep |
 | `src/noise.ts` | Random numbers with a seed, so the sky is the same on every visit |
 | `src/parts.ts` | The matt material that the built things share |
 | `src/App.tsx`, `src/i18n.ts`, `src/style.css` | The page, in English and Indonesian |

@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BOTTOM, RADIUS, smallScreen, TOP, TUNNEL, type IslandAssets } from './island';
 import { buildScenery } from './scenery';
 import type { StationId, StationModels } from './stations';
-import { whistle as playWhistle } from './sound';
+import { hush, openSound, whistle as playWhistle, type Sound } from './sound';
 import { Track } from './track';
 import { Smoke } from './smoke';
 import { CHIMNEY, NOSE, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
@@ -23,6 +23,8 @@ export interface World {
   setView(v: View): void;
   setNight(on: boolean): void;
   whistle(): void;
+  /** The train, the animals and the song. */
+  setSound(on: boolean): void;
   dispose(): void;
 }
 
@@ -186,6 +188,11 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
         (0.55 + 0.45 * k + Math.random() * 0.3) * (small ? 1.15 : 1), 2.4 + Math.random() * 1.4, 0.5 + 0.14 * k);
     }
     smoke.update(dt);
+    if (sound?.on) {
+      train.locomotive.getWorldPosition(a);
+      const near = Math.min(1, 16 / camera.position.distanceTo(a));
+      sound.update({ speed, s, near: 0.15 + 0.85 * near, side: Math.max(-0.7, Math.min(0.7, a.project(camera).x * 0.6)), tunnel: hidden, night: nightWant === 1 });
+    }
     scenery.update(time, dt, { front: s + NOSE, length: TRAIN_LENGTH, speed });
 
     if (night !== nightWant) {
@@ -222,6 +229,10 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       el.style.transform = `translate(${x.toFixed(1)}px,${((1 - a.y) / 2 * height).toFixed(1)}px)`;
     }
   }
+  let sound: Sound | null = null;
+  const sleep = () => hush(document.hidden);
+  document.addEventListener('visibilitychange', sleep);
+
   // The graphics driver makes the shaders in the background; the page stays alive meanwhile.
   let gone = false;
   const begin = () => { if (!gone) { last = performance.now(); frame = requestAnimationFrame(tick); } };
@@ -236,6 +247,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       const L = track.length, left = ((place(id) - s) % L + L) % L;
       want = 0; held = false; stop = id;
       goal = { s: left > L - 0.05 ? s : s + left, arrived };
+      if (sound?.on && left > 1 && left < L - 1) playWhistle();
     },
     setCover(px) { cover = px; if (width) lens(); },
     setView(v) {
@@ -263,8 +275,14 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
         smoke.emit(a, (Math.random() - 0.5) * 1.1, 1.6 + Math.random() * 3, (Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.25, 0.8 + Math.random() * 0.7, 0.75);
       }
     },
+    setSound(on) {
+      if (on) sound ??= openSound();
+      sound?.turn(on);
+    },
     dispose() {
       gone = true;
+      sound?.turn(false);
+      document.removeEventListener('visibilitychange', sleep);
       cancelAnimationFrame(frame);
       controls.removeEventListener('start', stopTurning);
       controls.dispose();
