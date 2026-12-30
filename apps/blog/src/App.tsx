@@ -74,6 +74,7 @@ export function App() {
           </div>
         )}
       </main>
+      <footer className="foot wrap"><p>© 2026 Gidion</p></footer>
     </>
   );
 }

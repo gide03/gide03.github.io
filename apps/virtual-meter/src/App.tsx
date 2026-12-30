@@ -50,6 +50,6 @@ export function App() {
         <p className="note">{p.wireNote}</p>
       </section>
     </main>
-    <footer className="wrap"><p className="note"><span>{p.foot}</span> <a href="source.html">{p.footSrc}</a> · <a href="LICENSE">{p.footLic}</a></p></footer>
+    <footer className="wrap"><p className="note">© 2026 Gidion · <span>{p.foot}</span> <a href="source.html">{p.footSrc}</a> · <a href="LICENSE">{p.footLic}</a></p></footer>
   </>;
 }

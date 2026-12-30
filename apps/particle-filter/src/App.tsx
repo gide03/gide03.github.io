@@ -34,6 +34,7 @@ export function App() {
         <Demo lang={lang} />
         <div className="text">{t.body}</div>
       </main>
+      <footer className="foot wrap"><p>© 2026 Gidion</p></footer>
     </>
   );
 }
