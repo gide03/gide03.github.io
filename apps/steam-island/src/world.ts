@@ -1,7 +1,6 @@
 // The one frame loop: moves the train, the smoke, the clouds and the camera, and draws.
 import { ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { MIDDLE as CROSSING } from './crossing';
 import { LIGHT, type Time } from './daylight';
 import { BOTTOM, RADIUS, smallScreen, TOP, TUNNEL, type IslandAssets } from './island';
 import { buildScenery } from './scenery';
@@ -11,7 +10,7 @@ import { Track } from './track';
 import { Smoke } from './smoke';
 import { CHIMNEY, NOSE, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
 
-/** 'tour' looks at the train from outside the island: close at a station, from further away on the ride. */
+/** 'tour' looks at the train from outside the island: it stands back at a station and follows the train on the ride. */
 export type View = 'tour' | 'orbit' | 'chase' | 'cab';
 export interface World {
   /** The first picture can be drawn. */
@@ -31,9 +30,9 @@ export interface World {
 }
 
 const CRUISE = 6.5, GAIN = 2.2, BRAKE = 1.8;     // a ride between two stations: top speed, and how fast it speeds up and slows down
-const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour camera: how far outside the track, and how high
+const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour camera at a station, and on a ride for a visitor who wants little motion: how far outside the track, and how high
+const WAIT = 9.5;       // how far behind the tunnel it waits for the train
 const AIM: Record<StationId, number> = { metering: 0, robotics: 2.6, blog: 0 };   // where the tour camera looks at a station, ahead of the train: the robot arm stands there
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels; bridge: Group }
 
@@ -64,7 +63,6 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge, small), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240);
   const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
-  const crossing = track.atModel(CROSSING);
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
   scene.add(island, scenery.sky);
@@ -85,13 +83,14 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   controls.addEventListener('start', stopTurning);
 
   const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
-  let goal: { s: number; arrived: () => void } | null = null, held = false, ride = 0, cover = 0, stop = start.at, aim = AIM[stop];   // held: the visitor turned the tour camera by hand
-  let view: View = 'orbit', want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 1, due = 0;
+  let goal: { s: number; arrived: () => void } | null = null, held = false, cover = 0, stop = start.at;   // held: the visitor turned the tour camera by hand
+  let view: View = 'orbit', want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 4, due = 0;
   const light = LIGHT[start.time].clone();
   let lightFrom = light, lightTo = LIGHT[start.time], turned = 1;     // turned: how far the light has gone from one time of the day to the next
   let tootAt = Infinity;         // when the driver blows the whistle, on the clock `time`
   let last = performance.now(), time = 0, frame = 0, width = 0, height = 0;
   const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3(), look = new Vector3();
+  const eye = [0, 0, 0, 0, 0], move = [0, 0, 0, 0, 0];      // the place of the tour camera (see follow), and how fast it changes
   const middleOfIsland = controls.target.clone();
 
   let lights = !small || lightTo.lamps > 0;        // whether the lamps are part of the scene; only a phone takes them out by day
@@ -136,20 +135,31 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     arrived();
   }
 
-  /** The tour camera. `jump` puts it in its place at once. */
+  /**
+   * The tour camera. At a station it stands back and shows the station. On a ride it follows the locomotive from behind and from the side of the island's edge;
+   * while the train is in the tunnel it goes ahead and waits for it at the other end. `jump` puts it in its place at once.
+   */
   function follow(dt: number, jump = false) {
-    ride += ((goal ? 1 : 0) - ride) * (jump ? 1 : 1 - Math.exp(-dt * 1.1));
-    // A tall screen shows little of the track, so there the camera looks ahead to the level crossing before the train reaches it.
-    const gate = track.along(s + NOSE, crossing), ahead = width < height && gate > 0 && gate < 15 ? 5 : 0;
-    aim += ((goal ? ahead : AIM[stop]) - aim) * (jump ? 1 : 1 - Math.exp(-dt * 1.6));
-    track.tangent(s + aim, dir);
-    outward.set(dir.z, 0, -dir.x);
-    track.point(s + aim, 0, 1.4, a);
-    b.copy(a).addScaledVector(outward, mix(PARKED.out, RIDE.out, ride)).addScaledVector(dir, 2.5);
-    b.y += mix(PARKED.up, RIDE.up, ride);
-    const k = jump ? 1 : 1 - Math.exp(-dt * 2.6);
-    camera.position.lerp(b, k);
-    look.lerp(a, k);
+    const nose = s + NOSE, left = goal ? goal.s - s : 0, tall = width < height;
+    // The place it should have, along the track from the locomotive, away from the island and up; what it looks at, along the track and up; and how fast that place slides back along the train.
+    let to = [AIM[stop] + 2.5, PARKED.out, PARKED.up, AIM[stop], 1.4], slide = 0, pull = 2;       // pull: how eagerly it goes there
+    if (goal && start.calm) to = [2.5, RIDE.out, RIDE.up, 0, 1.4];
+    else if (goal && left > 0.5 * speed * speed / BRAKE * 0.6 + 0.5) {
+      const inside = track.along(tunnelIn - 4.5, nose), mouth = track.along(s, tunnelOut);
+      if (inside > 0 && track.along(nose, tunnelOut) > 0) {
+        const far = Math.min(1, Math.max(0, mouth + WAIT - eye[0]) / 10);         // on the way there it goes around the rock and over the trees
+        to = [mouth + WAIT, 5 + 9 * far, 4.2 + 6.3 * far, Math.max(0, mouth), 1.6]; slide = -speed; pull = 1.5;
+      }
+      else pull = 1.3, to = tall ? [-8.5, 7, 5.5, 2.5, 1.2] : [-7, 8.5, 4.8, 2.5, 1.2];
+    }
+    for (let i = 0; i < 5; i++) {
+      if (jump) { eye[i] = to[i]; move[i] = 0; continue; }
+      const along = i === 0 || (i === 3 && to[3] > 0 && slide) ? slide : 0;
+      move[i] += (pull * pull * (to[i] - eye[i]) + 2 * pull * (along - move[i])) * dt;      // a spring that does not swing past its goal
+      eye[i] += move[i] * dt;
+    }
+    track.point(s + eye[0], eye[1], eye[2], camera.position);
+    track.point(s + eye[3], 0, eye[4], look);
     controls.target.copy(look);     // a drag starts from here
     camera.lookAt(look);
   }
