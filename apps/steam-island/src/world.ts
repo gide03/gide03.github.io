@@ -58,7 +58,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   sun.shadow.normalBias = 0.06;
   scene.add(hemi, sun);
 
-  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240, sun.position);
+  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge, small), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240, sun.position);
   const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
@@ -94,8 +94,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     hemi.intensity = mix(1.2, 0.8, k);
     sun.color.lerpColors(DAY.sun, NIGHT.sun, k);
     sun.intensity = mix(2.8, 1.4, k);
-    train.headlight.intensity = 120 * k;
-    train.headlight.visible = lights;
+    train.setLamp(k, lights);
     scenery.setNight(k, lights);
     smoke.setNight(k);
   }
