@@ -21,9 +21,12 @@ button.skip{border:0}
 .prose blockquote{border-left:3px solid var(--line);padding-left:1rem;color:var(--mute);margin-inline:auto}
 .prose figure{margin-block:1.8rem}
 .prose>figure,.prose>.gallery{max-width:52rem}
-.prose img{width:100%;margin:0;border:1px solid var(--line);border-radius:6px}
+.prose img,.prose video{width:100%;margin:0;border:1px solid var(--line);border-radius:6px}
 .prose figcaption{color:var(--mute);font-size:.92rem;margin-top:.5rem}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-block:1.8rem}
 .gallery figure{margin:0}
 .gallery img{aspect-ratio:4/3;object-fit:cover}
+.prose video{display:block;height:auto;aspect-ratio:16/9;background:#000}
+.gallery.tall img{aspect-ratio:4/5}
+.gallery.wide img{aspect-ratio:16/9}
 .gap div{display:grid;place-items:center;min-height:13rem;border:2px dashed var(--line);border-radius:6px;padding:1rem;color:var(--mute);font:.85rem var(--mono);overflow-wrap:anywhere}

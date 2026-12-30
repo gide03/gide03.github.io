@@ -48,8 +48,12 @@ export function posts(root) {
           if (!dev) { this.warn(`${basename(here)}/${basename(id)}: picture ${href} is not there yet, so it is left out`); return ''; }
           return `<figure class="gap"><div>posts/${escape(basename(here))}/${escape(href)}</div>${below}</figure>`;
         }
-        imports.push(`import p${imports.length} from ${JSON.stringify('./' + href)};`);
-        return `<figure><img src="%%${imports.length - 1}%%" alt="${escape(caption)}" loading="lazy">${below}</figure>`;
+        const add = file => { imports.push(`import p${imports.length} from ${JSON.stringify('./' + file)};`); return `%%${imports.length - 1}%%`; };
+        if (href.endsWith('.mp4')) {      // the picture with the same name shows until it plays
+          const still = href.replace(/mp4$/, 'jpg'), poster = existsSync(join(here, still)) ? ` poster="${add(still)}"` : '';
+          return `<figure><video src="${add(href)}"${poster} aria-label="${escape(caption)}" controls playsinline preload="none"></video>${below}</figure>`;
+        }
+        return `<figure><img src="${add(href)}" alt="${escape(caption)}" loading="lazy">${below}</figure>`;
       };
       const marked = new Marked({
         renderer: {
@@ -57,8 +61,9 @@ export function posts(root) {
           paragraph({ tokens }) {
             const rest = tokens.filter(t => t.type !== 'image' && t.raw.trim());
             if (rest.length || !tokens.some(t => t.type === 'image')) return false;
-            const all = tokens.filter(t => t.type === 'image').map(figure).filter(Boolean);
-            return all.length > 1 ? `<div class="gallery">${all.join('')}</div>` : all.join('');
+            const pictures = tokens.filter(t => t.type === 'image'), all = pictures.map(figure).filter(Boolean);
+            const shape = ['tall', 'wide'].find(s => pictures.every(t => t.href.includes(`-${s}.`)));
+            return all.length > 1 ? `<div class="gallery${shape ? ' ' + shape : ''}">${all.join('')}</div>` : all.join('');
           }
         }
       });
