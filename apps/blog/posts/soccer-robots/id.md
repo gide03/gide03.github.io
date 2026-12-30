@@ -65,7 +65,19 @@ Kami membuat beberapa strategi, untuk robot striker dan robot back. Tombol di ro
 
 Positioning berarti robot tahu, setiap saat, ia ada di mana di lapangan dan menghadap ke mana. Encoder pada motor DC memberi posisi yang halus tetapi pelan-pelan bergeser. Kamera melihat garis dan gawang yang letaknya tetap, tetapi lebih lambat dan berderau. Saya menggabungkan keduanya dengan **particle filter** yang ditulis dari nol, dan memakai Python untuk menganalisis datanya.
 
-![Masih belajar di 2020: lidar tiruan memindai garis lapangan, sebagai latihan untuk particle filter](lidar.mp4)
+### Salah jalan: lidar tiruan
+
+Tahun 2020 saya sudah bekerja, tetapi masih penasaran dengan particle filter. Jadi saya mencoba sebuah ide: anggap garis lapangan sebagai dinding, dan kamera sebagai lidar. Pancarkan sinar ke segala arah, catat jarak ke garis pertama yang dikenainya, lalu cari tempat di peta yang polanya sama.
+
+![Tahun 2020: lidar tiruan. Di kanan, sinar berhenti di garis lapangan; di kiri, yang "dilihat" robot](lidar.mp4)
+
+Kelihatannya meyakinkan, tetapi untuk lapangan kami cara ini salah untuk menentukan landmark:
+
+- **Garis itu mirip semua.** Satu garis lurus terlihat sama dari banyak tempat, dan lapangannya simetris. Akibatnya banyak partikel yang sama-sama cocok.
+- **Hitungannya boros.** Setiap partikel butuh puluhan sinar, berulang-ulang, untuk informasi yang sebagian besar sama.
+- **Landmark yang jelas sudah ada.** Gawang mudah dikenali. Deteksi saja langsung: satu jarak dan satu arah memberi tahu partikel lebih banyak daripada puluhan titik di garis.
+
+Ini salah satu kesalahan berpikir saya, tetapi justru menjadi pelajaran penting. Saya sibuk meniru sensornya, padahal particle filter tidak peduli sensor apa yang dipakai. Ia hanya bertanya kepada setiap partikel: *kalau posisimu benar, apa yang seharusnya dilihat robot sekarang?* Partikel yang jawabannya cocok akan bertahan. Dari situlah saya paham ide utama particle filter, dan bahwa pengukuran terbaik adalah yang bisa membedakan tebakan yang benar dari yang salah.
 
 Sampai sekarang saya masih mengagumi teknik ini. Karena itu saya membuatkan halaman tersendiri, dengan simulasi 3D dan cerita jerih payah saya menerapkannya: [lihat particle filter bekerja](../particle-filter/).
 

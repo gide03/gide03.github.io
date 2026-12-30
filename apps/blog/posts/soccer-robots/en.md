@@ -65,9 +65,21 @@ We made several strategies, for the striker and for the back robot. Buttons on t
 
 Positioning means that the robot knows, at every moment, where it is on the field and which way it is facing. The encoders on the DC motors gave a smooth position that slowly drifted away. The camera saw the lines and the goals, which have a fixed place, but it was slower and noisy. I combined the two with a **particle filter**, written from scratch, and used Python to analyse the data.
 
-![Still learning in 2020: a simulated lidar scans the lines of the field, as practice for the particle filter](lidar.mp4)
+### A wrong turn: the imitation lidar
 
-I admire this technique to this day. So I gave it a page of its own, with a 3D simulation and the story of how I struggled with it: [see the particle filter at work](../particle-filter/).
+In 2020 I already had a job, but the particle filter still wouldn't let me go. So I tried an idea: treat the lines of the field as if they were walls, and the camera as if it were a lidar. Send out rays in all directions, note the distance to the first line on each, and look for the place on the map where the same pattern appears.
+
+![2020: the imitation lidar. On the right the rays stop at the lines of the field, on the left is what the robot "sees"](lidar.mp4)
+
+It looks convincing, but for our field it was the wrong way to find landmarks:
+
+- **Lines look alike.** One straight line looks the same from many places, and the field is symmetrical. Many particles then fit equally well.
+- **It is a lot of work.** Every particle needs dozens of rays, again and again, for information that is mostly the same.
+- **The clear landmarks were already there.** A goal is easy to recognise. Detect it directly, and one distance and one direction tell a particle more than a whole ring of points on lines.
+
+It was a mistake in my thinking, but an important one. I had put my effort into imitating a sensor, while the filter doesn't care which sensor it gets. It asks each particle only one thing: *if you were right, what would the robot see now?* The particles whose answer matches survive. Only then did I understand the main idea of the particle filter, and that the best measurement is the one that tells the guesses apart.
+
+I still admire this technique. So I gave it a page of its own, with a 3D simulation and the story of how I struggled with it: [see the particle filter at work](../particle-filter/).
 
 ## What I took with me
 
