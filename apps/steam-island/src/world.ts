@@ -1,15 +1,15 @@
 // The one frame loop: moves the train, the smoke, the clouds and the camera, and draws.
-import { ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIGHT, type Time } from './daylight';
-import { BOTTOM, RADIUS, smallScreen, TOP, TUNNEL, type IslandAssets } from './island';
+import { BOTTOM, Island, RADIUS, SCALE, smallScreen, TOP, type IslandFile } from './island';
 import { FRAME, STAND } from './ropebridge';
 import { buildScenery } from './scenery';
-import type { StationId, StationModels } from './stations';
+import type { StationId } from './stations';
 import { awake, hush, openSound, wake, whistle as playWhistle, type Sound } from './sound';
 import { Track } from './track';
 import { Smoke } from './smoke';
-import { CHIMNEY, NOSE, Train, TRAIN_LENGTH, WHISTLE, type TrainAssets } from './train';
+import { CHIMNEY, DRIVER, Train, WHISTLE } from './train';
 
 /** 'tour' looks at the train from outside the island: it stands back at a station and follows the train on the ride. */
 export type View = 'tour' | 'orbit' | 'chase' | 'cab' | 'photos';
@@ -37,7 +37,7 @@ const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour c
 const WAIT = 9.5;       // how far behind the tunnel it waits for the train
 const AIM: Record<StationId, number> = { metering: 0, robotics: 2.6, blog: 0 };   // where the tour camera looks at a station, ahead of the train: the robot arm stands there
 
-export interface Assets { train: TrainAssets; island: IslandAssets; stations: StationModels; bridge: Group; ropeBridge: Group }
+export interface Assets { island: IslandFile }
 
 /**
  * The train comes out of the tunnel at full speed; send it to its first station with `goTo`. A visitor who wants little motion (`calm`) finds it standing at `at`.
@@ -64,8 +64,10 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   sun.shadow.normalBias = 0.06;
   scene.add(hemi, sun);
 
-  const track = new Track(), scenery = buildScenery(track, assets.island, assets.stations, assets.bridge, assets.ropeBridge, small), train = new Train(assets.train), smoke = new Smoke(small ? 130 : 240);
-  const tunnelIn = track.atModel(TUNNEL.to), tunnelOut = track.atModel(TUNNEL.from);   // the train runs against the model's angle
+  // The model brings the centre line of its track, in metres. The train is taken out of the model first: the scenery makes one mesh of what is left.
+  const model = new Island(assets.island), track = new Track((model.node('train').userData.track as number[]).map(v => v * SCALE));
+  const train = new Train(model), scenery = buildScenery(track, model, small, start.calm), smoke = new Smoke(small ? 130 : 240);
+  const tunnelIn = scenery.tunnel.from, tunnelOut = scenery.tunnel.to, NOSE = train.nose;
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
   scene.add(island, scenery.sky);
@@ -87,7 +89,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
   let goal: { s: number; arrived: () => void } | null = null, held = false, cover = 0, stop = start.at;   // held: the visitor turned the tour camera by hand
-  let view: View = 'orbit', photo = 0, shot = 0, want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 4, due = 0;
+  let view: View = 'orbit', photo = 0, shot = 0, want = 0, speed = start.calm ? 0 : CRUISE, s = start.calm ? place(start.at) : tunnelOut - NOSE - 2, due = 0;
   const light = LIGHT[start.time].clone();
   let lightFrom = light, lightTo = LIGHT[start.time], turned = 1;     // turned: how far the light has gone from one time of the day to the next
   let tootAt = Infinity;         // when the driver blows the whistle, on the clock `time`
@@ -207,10 +209,10 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     due = hidden ? 0 : due + dt * (11 + 45 * k) * beat * (small ? 0.55 : 1);
     if (due >= 1) island.worldToLocal(train.locomotive.localToWorld(a.copy(CHIMNEY)));
     for (; due >= 1; due--) {
-      const back = Math.random() * speed * dt, wide = 0.25 + 0.25 * k;      // the train moved during this frame, so the particles start along that stretch
+      const back = Math.random() * speed * dt, wide = 0.15 + 0.15 * k;      // the train moved during this frame, so the particles start along that stretch
       b.copy(a).addScaledVector(dir, -back);
-      smoke.emit(b, dir.x * speed * 0.3 + (Math.random() - 0.5) * wide, 1.3 + k * (0.9 + Math.random() * 0.8), dir.z * speed * 0.3 + (Math.random() - 0.5) * wide,
-        (0.55 + 0.45 * k + Math.random() * 0.3) * (small ? 1.15 : 1), 2.4 + Math.random() * 1.4, 0.5 + 0.14 * k);
+      smoke.emit(b, dir.x * speed * 0.3 + (Math.random() - 0.5) * wide, 0.9 + k * (0.6 + Math.random() * 0.5), dir.z * speed * 0.3 + (Math.random() - 0.5) * wide,
+        (0.34 + 0.28 * k + Math.random() * 0.2) * (small ? 1.15 : 1), 2.4 + Math.random() * 1.4, 0.5 + 0.14 * k);
     }
     smoke.update(dt);
     if (sound?.on && awake()) {
@@ -225,7 +227,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       if (sound?.on && awake()) blow();
       tootAt = time + 3.5 + Math.random() * 11;
     }
-    scenery.update(time, dt, { front: s + NOSE, length: TRAIN_LENGTH, speed });
+    scenery.update(time, dt, { front: s + NOSE, length: train.length, speed });
 
     if (turned < 1) {
       turned = Math.min(1, turned + dt * 0.7);
@@ -246,13 +248,13 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     else if (view === 'chase') {
       train.locomotive.getWorldPosition(a);
       outward.set(dir.z, 0, -dir.x);
-      b.copy(a).addScaledVector(dir, -10).addScaledVector(outward, 6.5).setY(a.y + 5.2);
+      b.copy(a).addScaledVector(dir, -7).addScaledVector(outward, 4.5).setY(a.y + 3.6);
       camera.position.lerp(b, 1 - Math.exp(-dt * 3.5));
-      camera.lookAt(a.addScaledVector(dir, 1.5).setY(a.y + 1.3));
+      camera.lookAt(a.addScaledVector(dir, 1).setY(a.y + 0.8));
     }
     else {
-      train.locomotive.localToWorld(camera.position.set(0.95, 2.1, -1.9));   // the driver leans out of the cab
-      camera.lookAt(train.locomotive.localToWorld(a.set(0.95, 1.5, 12)));
+      train.locomotive.localToWorld(camera.position.copy(DRIVER));   // the driver leans out of the cab
+      camera.lookAt(train.locomotive.localToWorld(a.set(DRIVER.x, DRIVER.y - 0.35, 8)));
     }
     renderer.render(scene, camera);
 
@@ -274,7 +276,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     playWhistle();
     island.worldToLocal(train.locomotive.localToWorld(a.copy(WHISTLE)));
     for (let i = 0; i < 22; i++) {
-      smoke.emit(a, (Math.random() - 0.5) * 1.1, 1.6 + Math.random() * 3, (Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.25, 0.8 + Math.random() * 0.7, 0.75);
+      smoke.emit(a, (Math.random() - 0.5) * 0.7, 1 + Math.random() * 2, (Math.random() - 0.5) * 0.7, 0.22 + Math.random() * 0.16, 0.8 + Math.random() * 0.7, 0.75);
     }
   }
   let sound: Sound | null = null;
@@ -287,7 +289,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   resize();
   const ready = renderer.compileAsync(scene, camera).then(begin, begin);
 
-  if (import.meta.env.DEV) Object.assign(window, { camera, controls, train, track, scenery });   // for looking around from the console
+  if (import.meta.env.DEV) Object.assign(window, { camera, controls, train, track, scenery, renderer });   // for looking around from the console
   return {
     ready,
     setSpeed(v) { want = v; goal = null; },
@@ -336,7 +338,6 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
         o.geometry.dispose();
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
       });
-      for (const t of [assets.train.colour, assets.island.colour, assets.island.normal]) t.dispose();
       renderer.dispose();
     }
   };

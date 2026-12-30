@@ -1,9 +1,9 @@
 // The birds around the big tree. They fly in small groups with a leader who picks the next place to go; the others follow and keep their distance.
 // At night they fly into the crown and stay there; in the morning they come out one after the other.
-import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, type Mesh } from 'three';
+import { Box3, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
 
 const COLOURS = [0xf4f1ea, 0xf4f1ea, 0xdfe7ee, 0xf0c987, 0x9cc4e4, 0xe88f74];
-const SLOW = 3, FAST = 6.2, LOW = 6.8, HIGH = 21;
+const SLOW = 3, FAST = 6.2, LOW = 5.2, HIGH = 15;      // how fast they fly, and how high over the ground
 
 interface Bird {
   p: Vector3; v: Vector3; leader: Bird | null; offset: Vector3; goal: Vector3;
@@ -47,16 +47,14 @@ export class Birds {
   private readonly crown = new Vector3();
   private readonly reach = new Vector3();
   private night = false;
+  private clear = 0;      // they keep this far from the middle of the tree
 
-  /** `tree`: the big tree. */
-  constructor(tree: Mesh, count: number) {
-    // The crown is the upper part of the tree: an egg around its corners.
-    const at = tree.geometry.getAttribute('position'), low = new Vector3(1e9, 1e9, 1e9), high = new Vector3(-1e9, -1e9, -1e9), P = new Vector3();
-    let top = 0;
-    for (let i = 0; i < at.count; i++) top = Math.max(top, at.getY(i));
-    for (let i = 0; i < at.count; i++) if (at.getY(i) > top * 0.55) { P.fromBufferAttribute(at, i); low.min(P); high.max(P); }
-    this.crown.addVectors(low, high).multiplyScalar(0.5).add(tree.position);
-    this.reach.subVectors(high, low).multiplyScalar(0.5);
+  /** `leaves`: the corners of the crown of the big tree. The crown is an egg around them. */
+  constructor(leaves: Vector3[], count: number) {
+    const box = new Box3().setFromPoints(leaves);
+    box.getCenter(this.crown);
+    box.getSize(this.reach).multiplyScalar(0.5);
+    this.clear = Math.max(this.reach.x, this.reach.z) + 0.8;
 
     const g = shape();
     g.setAttribute('flap', this.flap = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage));
@@ -78,7 +76,7 @@ export class Birds {
       const bird: Bird = {
         p: new Vector3(), v: new Vector3(), leader, goal: new Vector3(), offset: new Vector3((Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 3.5),
         way: leader ? leader.way : Math.random() < 0.5 ? 1 : -1, angle, bank: 0, phase: Math.random() * 6, beat: 1, rest: Math.random() * 3,
-        size: 1.6 + Math.random() * 0.5, flap: 0, state: 'out', wait: 0
+        size: 1.2 + Math.random() * 0.4, flap: 0, state: 'out', wait: 0
       };
       this.choose(bird);
       if (leader) bird.p.copy(leader.p).add(bird.offset); else bird.p.copy(bird.goal);
@@ -146,7 +144,7 @@ export class Birds {
       if (b.state === 'home') { if (depth < 0.72) { b.state = 'inside'; } }
       else if (depth < 1.3) D.addScaledVector(N.divide(reach).normalize(), (1.3 - depth) * 26);
       const trunk = Math.hypot(N.x = b.p.x - crown.x, N.z = b.p.z - crown.z);
-      if (b.state === 'out' && trunk < 6.5) D.addScaledVector(N.setY(0).normalize(), (6.5 - trunk) * 5);
+      if (b.state === 'out' && trunk < this.clear) D.addScaledVector(N.setY(0).normalize(), (this.clear - trunk) * 5);
       if (b.p.y < LOW) D.y += (LOW - b.p.y) * 4;
       // A little unrest, so no two birds draw the same line.
       b.phase += dt;
@@ -165,7 +163,7 @@ export class Birds {
       if ((b.rest -= dt) < 0) { b.beat = b.beat ? 0 : 1; b.rest = b.beat ? 1 + Math.random() * 2.2 : 0.6 + Math.random() * 1.5; }
       const work = b.v.y > 0.7 || b.state === 'home' ? 1 : b.beat;
       b.angle = boss ? boss.angle : b.angle;
-      b.flap += ((work ? 0.12 + 0.72 * Math.sin(b.phase * (16 - b.size * 3) + i) : 0.16) - b.flap) * Math.min(1, dt * 22);
+      b.flap += ((work ? 0.12 + 0.72 * Math.sin(b.phase * (17.5 - b.size * 4) + i) : 0.16) - b.flap) * Math.min(1, dt * 22);
       this.flap.setX(i, b.flap);
 
       ahead.copy(b.v).normalize();
