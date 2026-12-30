@@ -1,83 +1,70 @@
-// Everything on and around the island that is not the train: the island model, the track, the tunnel, the stations, clouds, stars.
+// Everything on and around the island that is not the train: the island model with its stations, bridges and animals, and around it clouds, rocks and stars.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, PointsMaterial, Vector3
+  AnimationMixer, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Object3D, Points, PointsMaterial, Vector3
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Birds } from './birds';
 import { buildCrossing, type Passing } from './crossing';
-import { addBridge } from './bridge';
 import type { Light } from './daylight';
-import { buildFireflies } from './glow';
-import { Island, type IslandAssets } from './island';
+import { buildFireflies, buildHalos } from './glow';
+import { SCALE, type Island } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
 import { addRopeBridge, type PhotoBridge } from './ropebridge';
-import { buildStations, type Station, type StationModels } from './stations';
-import { HALF_GAUGE, RAIL_TOP, sweep, type Track } from './track';
-import { buildTunnel } from './tunnel';
-import { buildWater } from './water';
+import { buildStations, type Station } from './stations';
+import type { Track } from './track';
 
 export interface Scenery {
   group: Group;        // moves with the island
   sky: Group;          // stays where it is
   stations: Station[];
   photos: PhotoBridge;
+  /** Where along the track the tunnel begins and ends, in the direction of travel. */
+  tunnel: { from: number; to: number };
   update(time: number, dt: number, train: Passing): void;
   /** `lights`: whether the lamps take part. */
   setLight(light: Light, lights: boolean): void;
 }
 
-export function buildScenery(track: Track, assets: IslandAssets, models: StationModels, bridge: Group, ropeBridge: Group, small: boolean): Scenery {
-  const group = new Group(), sky = new Group(), random = rng(11), L = track.length, island = new Island(assets);
-  const P = new Vector3(), T = new Vector3(), dummy = new Object3D();
+// The animals that the model's animation `animals_idle` moves. Each is taken out of the island with all below it, so a head moves with its body.
+const ANIMALS = ['deer', 'fawn', 'sheep_1', 'sheep_2', 'owl', 'duck_1', 'duck_2', 'rabbit_1', 'rabbit_2'];
+// Materials of the model that shine, and how bright each is by day and at night. Those of the train are in train.ts.
+const GLOW: Record<string, [number, number]> = { lamp_glow: [0.35, 4], cottage_glow: [1, 6], screen_glow: [2, 2.6], glass_cyan: [1, 2.2], owl_eye: [1, 3] };
+
+/** `island`: the train is taken out of it already. `calm`: the animals stand still. */
+export function buildScenery(track: Track, island: Island, small: boolean, calm: boolean): Scenery {
+  const group = new Group(), sky = new Group(), random = rng(11);
+  const P = new Vector3();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
     const m = new Mesh(g, material);
     m.castShadow = m.receiveShadow = shadow;
     parent.add(m);
     return m;
   };
-  /** A group at a track point: its z axis is the direction of travel, its x axis points away from the island centre. */
-  const onTrack = (s: number) => {
-    const g = new Group();
-    track.point(s, 0, 0, g.position);
-    g.lookAt(P.copy(g.position).add(track.tangent(s, T)));
-    group.add(g);
-    return g;
-  };
-  /** Places copies of one shape. `each` sets up `dummy` for copy i. */
-  const copies = (g: BufferGeometry, material: MeshStandardMaterial, count: number, each: (i: number) => void) => {
-    const m = new InstancedMesh(g, material, count);
-    for (let i = 0; i < count; i++) { each(i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
-    m.castShadow = m.receiveShadow = true;
-    group.add(m);
-    return m;
-  };
 
-  group.add(island.mesh, island.tree);
-
-  // Track, over the flattened rails of the model: a bed of ballast with a darker shoulder, sleepers, and two rails with a foot and a bright head.
-  const two = { side: DoubleSide };
-  add(sweep(track, 0, L, 480, [[-1.12, -0.03], [-0.86, 0.13], [0.86, 0.13], [1.12, -0.03]]), flat(0x9b927f, two));
-  const steel = new MeshStandardMaterial({ color: 0x8e959d, roughness: 0.32, metalness: 0.85, flatShading: true, side: DoubleSide });
-  const rust = new MeshStandardMaterial({ color: 0x5a4034, roughness: 0.8, metalness: 0.3, flatShading: true, side: DoubleSide });
-  for (const side of [-HALF_GAUGE, HALF_GAUGE]) {
-    add(sweep(track, 0, L, 480, [[side - 0.07, 0.19], [side - 0.07, 0.21], [side - 0.02, 0.23], [side - 0.02, RAIL_TOP - 0.04]]), rust);
-    add(sweep(track, 0, L, 480, [[side + 0.02, RAIL_TOP - 0.04], [side + 0.02, 0.23], [side + 0.07, 0.21], [side + 0.07, 0.19]]), rust);
-    add(sweep(track, 0, L, 480, [[side - 0.04, RAIL_TOP - 0.04], [side - 0.04, RAIL_TOP], [side + 0.04, RAIL_TOP], [side + 0.04, RAIL_TOP - 0.04]], true), steel);
+  // The tunnel: the stretch of track between its two arches of stone.
+  const tunnel = { from: Infinity, to: -Infinity }, arches = island.corners('tunnel_arch'), middle = track.nearest(arches[0].x, arches[0].z).s;
+  for (const p of arches) {
+    const s = middle + track.along(middle, track.nearest(p.x, p.z).s);
+    tunnel.from = Math.min(tunnel.from, s); tunnel.to = Math.max(tunnel.to, s);
   }
-  const sleepers = Math.round(L / 0.46);
-  copies(new BoxGeometry(1.56, 0.09, 0.22), flat(0x4f3829), sleepers, i => {
-    track.point(i / sleepers * L, 0, 0.15, dummy.position);
-    dummy.lookAt(P.copy(dummy.position).add(track.tangent(i / sleepers * L, T)));
-  });
-  dummy.rotation.set(0, 0, 0);
+  const leaves = island.corners('great_tree_crown');
 
-  buildTunnel(group, track, onTrack);
-  addBridge(group, bridge);
-  const photos = addRopeBridge(group, ropeBridge);
-  const water = buildWater(group, island);
-  const stations = buildStations(group, track, island, models), crossing = buildCrossing(group, track, island);
+  const photos = addRopeBridge(group, island), stations = buildStations(group, track, island), crossing = buildCrossing(group, track, island);
+
+  // The animals. The animation was made for the model in metres, so the ways it moves them become longer.
+  const animals = new Group(), mixer = new AnimationMixer(animals), idle = island.clips.find(c => c.name === 'animals_idle');
+  for (const name of ANIMALS) animals.add(island.take(name));
+  group.add(animals);
+  if (idle && !calm) {
+    for (const t of idle.tracks) if (t.name.endsWith('.position')) t.values = t.values.map(v => v * SCALE);
+    mixer.clipAction(idle).play();
+  }
+
+  island.join(group);
+  const halos = buildHalos(island.lamps);
+  group.add(halos.mesh);
 
   // Small rocks that float near the island.
   const drifters: { g: Group; y: number; phase: number }[] = [];
@@ -119,16 +106,16 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
   const stars = new Points(starGeometry, starMaterial);
   sky.add(stars);
 
-  // The living things: fewer of them on a phone.
-  const birds = new Birds(island.tree, small ? 9 : 14), fireflies = buildFireflies(small ? 55 : 90);
+  // The living things in the air: fewer of them on a phone.
+  const birds = new Birds(leaves, small ? 9 : 14), fireflies = buildFireflies(small ? 55 : 90);
   let opened = false;
   group.add(birds.mesh, fireflies.mesh);
 
   return {
-    group, sky, stations: stations.list, photos,
+    group, sky, stations: stations.list, photos, tunnel,
     update(time, dt, train) {
-      stations.update(time, dt);
-      water.update(time);
+      stations.update(time);
+      mixer.update(dt);
       birds.update(dt);
       fireflies.update(time);
       crossing.update(time, dt, train);
@@ -142,6 +129,11 @@ export function buildScenery(track: Track, assets: IslandAssets, models: Station
     setLight(light, lights) {
       stations.setNight(light.lamps, lights);
       photos.setLight(light.lamps, lights);
+      halos.setPower(light.lamps);
+      for (const [name, [day, night]] of Object.entries(GLOW)) {
+        const m = island.glow.get(name);
+        if (m) m.emissiveIntensity = day + (night - day) * light.lamps;
+      }
       birds.setNight(light.night > 0.5, !opened);
       fireflies.setNight(light.night);
       opened = true;

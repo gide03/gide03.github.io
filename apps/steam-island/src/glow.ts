@@ -1,5 +1,5 @@
-// Lights in the air: the fireflies over the garden and the glare of the headlight. Squares that face the camera and add their light to the picture.
-import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+// Lights in the air: the fireflies over the garden, the halo of each lamp and the glare of the headlight. Squares that face the camera and add their light to the picture.
+import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, type Vector3 } from 'three';
 import { RADIUS } from './island';
 
 function glow(uniforms: ShaderMaterial['uniforms'], vertexShader: string, fragmentShader: string) {
@@ -54,10 +54,42 @@ export function buildFireflies(count: number) {
   };
 }
 
-/** The glare around the lamp of the locomotive. It is strongest for one who looks into the lamp. Put it where the lamp is; it shines along +z. */
-export function buildGlare() {
-  const uniforms = { power: { value: 0 } };
+/** A soft halo around each lamp of the island. It costs far less than a light, so every lamp has one. */
+export function buildHalos(lamps: Vector3[]) {
+  const square = new PlaneGeometry(2, 2), g = new InstancedBufferGeometry(), uniforms = { power: { value: 0 } };
+  g.index = square.index;
+  g.setAttribute('position', square.getAttribute('position'));
+  g.setAttribute('home', new InstancedBufferAttribute(new Float32Array(lamps.flatMap(p => p.toArray())), 3));
+  g.instanceCount = lamps.length;
+  const mesh = new Mesh(g, glow(uniforms, `
+    attribute vec3 home;
+    varying vec2 vAt;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(home, 1.0);
+      vAt = position.xy;
+      mv.xy += position.xy * 1.15;
+      gl_Position = projectionMatrix * mv;
+    }`, `
+    uniform float power;
+    varying vec2 vAt;
+    void main() {
+      float r = length(vAt);
+      if (r > 1.0) discard;
+      float edge = 1.0 - r;
+      gl_FragColor = vec4(1.0, 0.76, 0.42, (edge * edge * 0.3 + exp(-r * r * 30.0) * 0.5) * power);
+      #include <colorspace_fragment>
+    }`));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 1;
+  return { mesh, setPower(k: number) { uniforms.power.value = k; mesh.visible = k > 0.01; } };
+}
+
+/** The glare around the lamp of the locomotive. It is strongest for one who looks into the lamp. Put it where the lamp is; it shines along +z. `size`: 1 is a glare 4 to 8 wide. */
+export function buildGlare(size = 1) {
+  const uniforms = { power: { value: 0 }, size: { value: size } };
   const mesh = new Mesh(new PlaneGeometry(2, 2), glow(uniforms, `
+    uniform float size;
     varying vec2 vAt;
     varying float vFront;
     void main() {
@@ -65,8 +97,8 @@ export function buildGlare() {
       vec3 eye = normalize(-mv.xyz);
       vFront = dot(normalize((modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz), eye);
       vAt = position.xy;
-      mv.xyz += eye * min(0.7, -mv.z * 0.3);      // in front of the locomotive, so its body does not cut the glare
-      mv.xy += position.xy * mix(2.0, 3.8, smoothstep(-0.1, 0.9, vFront));
+      mv.xyz += eye * min(0.7 * size, -mv.z * 0.3);      // in front of the locomotive, so its body does not cut the glare
+      mv.xy += position.xy * size * mix(2.0, 3.8, smoothstep(-0.1, 0.9, vFront));
       gl_Position = projectionMatrix * mv;
     }`, `
     uniform float power;

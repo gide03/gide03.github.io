@@ -1,13 +1,9 @@
-// The rope bridge from the garden to the foot of the big tree (public/models/rope-bridge.glb), with four picture frames along its far side.
-// The model is small and lies along its own x axis, the tree end at -x; here it is put where the old bridge stood.
-// tools/cut-tree.py takes the old one out of the island model.
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { track } from './progress';
+// The rope bridge from the garden to the foot of the big tree, with four picture frames along its far side. The bridge is part of the island model;
+// this puts the photos (public/photos/) into its frames and lights its lamps. The view "Photos" walks past them.
+import { CanvasTexture, Mesh, MeshBasicMaterial, PointLight, SRGBColorSpace, TextureLoader, Vector3, type Group, type Texture } from 'three';
+import type { Island } from './island';
 
-const START = new Vector3(2.7, 0, 1.8), TURN = -21.8 * Math.PI / 180;   // where it meets the trunk; its x axis points away from the tree
-const SCALE = 105, ALONG = 2.8, UP = 0;                                 // the size of the model, and where its middle is along the bridge
-export const STAND = 0.62;                                                     // how far in front of a picture the visitor stands
+export const STAND = 0.62;                                              // how far in front of a picture the visitor stands
 const PHOTOS = ['photos/wedding-1.webp', 'photos/wedding-2.webp', 'photos/wedding-3.webp'];
 export const FRAMES = 4, FRAME = 10 / 13;                               // how many pictures, and their width over their height
 
@@ -16,11 +12,6 @@ export interface PhotoBridge {
   frames: { eye: Vector3; at: Vector3 }[];
   half: number;
   setLight(lamps: number, lights: boolean): void;
-}
-
-export async function loadRopeBridge(): Promise<Group> {
-  const { scene } = await track('rope-bridge', 180, arrived => new GLTFLoader().loadAsync('models/rope-bridge.glb', arrived));
-  return scene;
 }
 
 /** The last frame has no photo: it shows the date. */
@@ -36,35 +27,21 @@ function dateCard(): Texture {
   return new CanvasTexture(c);
 }
 
-export function addRopeBridge(group: Group, model: Group): PhotoBridge {
-  const bridge = new Group();
-  bridge.name = 'rope-bridge';
-  bridge.position.copy(START);
-  bridge.rotation.y = TURN;
-  model.position.set(ALONG, UP, 0);
-  model.scale.setScalar(SCALE);
-  bridge.add(model);
-  group.add(bridge);
-  bridge.updateMatrixWorld(true);
-
-  const glow: MeshStandardMaterial[] = [], lamps: PointLight[] = [], prints: MeshBasicMaterial[] = [];
-  const frames: PhotoBridge['frames'] = [];
+/** Takes the four pictures (`photo_1` to `photo_4`) out of the island and puts them into `group`, which has the frame of the island. */
+export function addRopeBridge(group: Group, island: Island): PhotoBridge {
+  const lamps = ['light_bridge_1', 'light_bridge_2'].map(name => {
+    const l = new PointLight(0xffc27a, 0, 7, 1.6);
+    island.at(name, l.position);
+    group.add(l);
+    return l;
+  });
+  const prints: MeshBasicMaterial[] = [], frames: PhotoBridge['frames'] = [], loader = new TextureLoader();
   let half = 0;
-  const loader = new TextureLoader();
-  model.traverse(o => {
-    if (o.name.startsWith('light_')) {
-      const l = new PointLight(0xffc27a, 0, 7, 1.6);
-      o.getWorldPosition(l.position);
-      group.worldToLocal(l.position);
-      lamps.push(l);
-    }
-    if (!(o instanceof Mesh)) return;
-    const n = Number(/^photo_(\d)/.exec(o.name)?.[1] ?? 0);
-    if (!n) {
-      o.castShadow = o.receiveShadow = true;
-      for (const m of [o.material].flat()) if (m instanceof MeshStandardMaterial && m.name === 'lamp_glow' && !glow.includes(m)) glow.push(m);
-      return;
-    }
+  for (let n = 1; n <= FRAMES; n++) {
+    const o = island.take(`photo_${n}`);
+    if (!(o instanceof Mesh)) throw new Error(`photo_${n} is not a mesh`);
+    group.add(o);
+    o.castShadow = o.receiveShadow = false;
     // A picture is shown as it is: no light of the scene falls on it, only the night dims it.
     const print = new MeshBasicMaterial({ color: 0xe9e2d4, toneMapped: false });
     const show = (t: Texture) => { t.flipY = false; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; print.map = t; print.needsUpdate = true; };
@@ -72,16 +49,15 @@ export function addRopeBridge(group: Group, model: Group): PhotoBridge {
     o.material = print;
     prints.push(print);
     o.geometry.computeBoundingBox();
-    const box = o.geometry.boundingBox!, at = o.localToWorld(box.getCenter(new Vector3())), front = o.localToWorld(box.getCenter(new Vector3()).setZ(box.max.z + 1)).sub(at).normalize();
-    half = (box.max.y - box.min.y) * SCALE / 2;
-    frames[n - 1] = { eye: group.worldToLocal(at.clone().addScaledVector(front, STAND)), at: group.worldToLocal(at) };
-  });
-  for (const l of lamps) group.add(l);
+    o.updateMatrix();
+    const box = o.geometry.boundingBox!, at = box.getCenter(new Vector3()).applyMatrix4(o.matrix), front = box.getCenter(new Vector3()).setZ(box.max.z + 1).applyMatrix4(o.matrix).sub(at).normalize();
+    half = (box.max.y - box.min.y) / 2;
+    frames.push({ eye: at.clone().addScaledVector(front, STAND), at });
+  }
 
   return {
     frames, half,
     setLight(k, lights) {
-      for (const m of glow) m.emissiveIntensity = 0.15 + 2.6 * k;
       for (const l of lamps) { l.intensity = 3.5 * k; l.visible = lights; }
       for (const p of prints) p.color.setScalar(0.92 - 0.3 * k);
     }
