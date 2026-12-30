@@ -1,21 +1,16 @@
-:root{--ink:#14202b;--mute:#3d4b57;--line:#c6cfd6;--card:#fff;--accent:#1b569f}
-/* The colours of the page follow the sky, not the system. */
-.is-night{--ink:#e6ecf0;--mute:#b3c0cb;--line:#33424f;--card:#18232c;--accent:#7fb2ee;color-scheme:dark}
+/* The sky is dark by day too, so the page has dark colours only. Day and night change the light on the island. */
+:root{--ink:#e6ecf0;--mute:#b3c0cb;--line:#33424f;--card:#18232c;--accent:#7fb2ee;color-scheme:dark}
 *{box-sizing:border-box}
 /* The page never scrolls: a drag turns the island. */
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 html{-webkit-text-size-adjust:100%}
-body{position:fixed;inset:0;background:#8fc7ee;color:var(--ink);font:1rem/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{position:fixed;inset:0;background:#14204a;color:var(--ink);font:1rem/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 h1,p{margin:0}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
-.app{position:fixed;inset:0;height:100dvh;color:var(--ink)}
-/* The sky is two pictures behind a see-through canvas; night fades in over day. */
-.sky{position:absolute;inset:0}
-.sky.day{background:linear-gradient(#5aa9e6 0%,#a9d8f5 55%,#f3e9d2 100%)}
-.sky.dark{background:linear-gradient(#060a1f 0%,#14204a 60%,#3a3560 100%);opacity:0;transition:opacity 1s linear}
-.is-night .sky.dark{opacity:1}
+/* The sky, behind a see-through canvas. */
+.app{position:fixed;inset:0;height:100dvh;color:var(--ink);background:linear-gradient(#060a1f 0%,#14204a 60%,#3a3560 100%)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 
