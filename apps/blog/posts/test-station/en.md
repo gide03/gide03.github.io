@@ -46,10 +46,6 @@ In that photo the text "Hello world. 1" scrolls from right to left. The program 
 
 I had used OpenCV before, in the [soccer robots at university](../soccer-robots/). Then it was to find a ball and a goal, now it is to read a display.
 
-## The electricity too
-
-An electricity meter works on mains power, so the station does too. Because I made the test system from scratch, I know its circuits. When there is a problem on the electrical side, I can deal with it myself first, before a technician has to be called.
-
 ## What I took home
 
 This work taught me that testing firmware is more than writing test cases. There is the machine, the electricity, the camera, and the pipeline that runs it all. A test can be trusted only when all those parts work together.
