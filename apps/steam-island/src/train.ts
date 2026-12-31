@@ -34,8 +34,8 @@ export class Train {
   private readonly front = new Vector3();
   private readonly rear = new Vector3();
 
-  /** Takes the vehicles out of the island: the nodes below `train`, front to back. */
-  constructor(island: Island) {
+  /** Takes the vehicles out of the island: the nodes below `train`, front to back. `few`: only the beam of the headlight, for a phone. */
+  constructor(island: Island, few = false) {
     const names = island.node('train').children.map(c => c.userData.name as string), box = new Box3();
     let behind = 0, back = 0, nose = 0;
     names.forEach((name, i) => {
@@ -65,7 +65,8 @@ export class Train {
     this.beam.target.position.set(0, 0, lamp.z + 5);
     this.spill.position.set(0, lamp.y + 0.4, lamp.z + 0.7);
     this.glare.mesh.position.copy(lamp);
-    this.locomotive.add(this.beam, this.beam.target, this.spill, this.glare.mesh);
+    this.locomotive.add(this.beam, this.beam.target, this.glare.mesh);
+    if (!few) this.locomotive.add(this.spill);
   }
 
   /** The headlight and the windows, from 0 to 1. `lights`: whether the lamps take part at all (see setNight of the stations). */
