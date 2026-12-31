@@ -13,7 +13,7 @@ Drawn with three.js. The island with all that stands on it, the train included, 
 | `src/scenery.ts` | Puts the island together: stations, bridges, crossing, animals, and around it clouds, floating rocks and stars. Finds the tunnel between its two arches |
 | `src/stations.ts` | The three stations: loads their models, makes them smaller and bends them to the track, takes what the island model has at these places out of it, and moves their parts: the robot arm and the dish, the meter that counts, its disc and the needle of the flow meter |
 | `src/ropebridge.ts` | The photos in the four frames of the rope bridge (`public/photos/`) and its lamps; the view "Photos" flies to them and walks past them. The photos are fetched when the island is drawn |
-| `src/crossing.ts` | The two level crossings: closes each barrier before the train comes and opens it behind it, and flashes the two red lamps. The model has a barrier at the road; the footpath gets a copy of it |
+| `src/crossing.ts` | The two level crossings: closes each barrier before the train comes and opens it behind it, and flashes the two red lamps. The model has a barrier at the road; the footpath gets a copy of it. In the model the post with the cross and the lamps faces along the track; the page turns it to the road |
 | `src/birds.ts` | The birds around the big tree: how they fly by day, and how they go into the crown at night |
 | `src/glow.ts` | The fireflies at night, the halo of each lamp and the glare of the headlight |
 | `src/smoke.ts` | The smoke and the steam of the whistle: small soft particles, fewer of them on a phone |
