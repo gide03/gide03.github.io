@@ -14,6 +14,8 @@ Posts in Markdown, in English and Indonesian, with room for pictures.
 A picture that is named but not in the folder shows as a dashed box with its file name in the dev server.
 A build leaves it out and prints a warning. The page reloads by itself when you add the file.
 
+Link to another post with `[text](<name>/)`, without `../`: the address of every post starts from `blog/`.
+
 A live demo is an app of its own in `apps/`. Link to it with `[text](../<app>/)`; the link works in the built site, not in the dev server of the blog.
 
 ## Files
