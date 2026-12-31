@@ -12,11 +12,11 @@ Dari tahun 2020 sampai 2025 saya bekerja di **PT Mecoindo**, perusahaan **Itron*
 
 ## Dari robot ke meter listrik
 
-Sebelumnya saya membuat [robot sepak bola semasa kuliah](../soccer-robots/). Meter listrik kelihatannya jauh dari robot, tetapi ternyata banyak yang terbawa: elektronika, pemrograman, dan kamera yang harus mengerti apa yang dilihatnya.
+Sebelumnya saya membuat [robot sepak bola semasa kuliah](soccer-robots/). Meter listrik kelihatannya jauh dari robot, tetapi ternyata banyak yang terbawa: elektronika, pemrograman, dan kamera yang harus mengerti apa yang dilihatnya.
 
 ## Test station
 
-Pekerjaan yang paling ingin saya ceritakan adalah **test station**, alat yang mengetes firmware meter secara otomatis. Saya membangun sistem pengetesannya dari nol, dan ceritanya ada di tulisan tersendiri: [menghidupkan test station untuk meter listrik](../test-station/).
+Pekerjaan yang paling ingin saya ceritakan adalah **test station**, alat yang mengetes firmware meter secara otomatis. Saya membangun sistem pengetesannya dari nol, dan ceritanya ada di tulisan tersendiri: [menghidupkan test station untuk meter listrik](test-station/).
 
 Salah satu bagiannya adalah kamera yang membaca LCD meter. Video ini dari Oktober 2023:
 

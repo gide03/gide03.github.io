@@ -12,11 +12,11 @@ From 2020 to 2025 I worked at **PT Mecoindo**, the **Itron** company in Indonesi
 
 ## From robots to electricity meters
 
-Before that I built [soccer robots at university](../soccer-robots/). A meter seems far from a robot, but a lot came along with me: electronics, programming, and cameras that have to understand what they see.
+Before that I built [soccer robots at university](soccer-robots/). A meter seems far from a robot, but a lot came along with me: electronics, programming, and cameras that have to understand what they see.
 
 ## The test station
 
-The work I most want to tell about is the **test station**, a machine that tests meter firmware automatically. I built its test system from scratch, and it has a post of its own: [bringing a test station for electricity meters to life](../test-station/).
+The work I most want to tell about is the **test station**, a machine that tests meter firmware automatically. I built its test system from scratch, and it has a post of its own: [bringing a test station for electricity meters to life](test-station/).
 
 One part of it is a camera that reads the LCD of the meter. This video is from October 2023:
 
