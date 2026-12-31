@@ -3,7 +3,7 @@
 // Indonesian page text. The English text is in index.html, matched by data-i.
 const PAGE_ID = {
   skip:'Langsung ke isi', navDemos:'Demo', navWork:'Pekerjaan', navSkills:'Keahlian', navContact:'Kontak',
-  h1:'Sistem Anda rumit? Saya buat jadi sederhana.',
+  h1:'Menjembatani sistem yang rumit ke solusi yang sederhana.',
   lead:'Saya Gidion, embedded systems engineer. Dari firmware di dalam chip sampai aplikasi di layar, saya kerjakan semuanya: mikrokontroler, embedded Linux, dan otomasi pengujian. Tim Anda mendapat satu orang yang paham seluruh sistemnya.',
   email:'Ajak saya bergabung',
   demoH:'Naik kereta menyusuri proyek saya', demoP:'Dunia 3D kecil di browser Anda. Setiap stasiun adalah sesuatu yang saya buat.',
