@@ -5,7 +5,7 @@ summary: I built the test system for electricity meter firmware from scratch. Th
 stack: Python, OpenCV, Azure Pipelines
 ---
 
-The firmware of an electricity meter keeps changing while it is developed, and every change can break something that was right the day before. Checking it by hand, one meter after another, is slow and easy to get wrong. So at my previous job, at [PT Mecoindo](../mecoindo/), there was a **test station**: a machine that held a meter, connected to its test points, and tested it by itself.
+The firmware of an electricity meter keeps changing while it is developed, and every change can break something that was right the day before. Checking it by hand, one meter after another, is slow and easy to get wrong. So at my previous job, at [PT Mecoindo](mecoindo/), there was a **test station**: a machine that held a meter, connected to its test points, and tested it by itself.
 
 I did not build the mechanics of the station. My part was to bring it to life: I made the test system from scratch, with all the services it needs.
 
@@ -44,7 +44,7 @@ Some things show only on the display of the meter. For those I developed the vis
 
 In that photo the text "Hello world. 1" scrolls from right to left. The program reads it frame by frame, at about 9 frames a second. In the terminal you can see a word grow letter by letter as it comes onto the display, and get cut again as it leaves on the left: `'worl'` becomes `'world'`, and `'Hello'` becomes `'ello'`, then `'llo'`.
 
-I had used OpenCV before, in the [soccer robots at university](../soccer-robots/). Then it was to find a ball and a goal, now it is to read a display.
+I had used OpenCV before, in the [soccer robots at university](soccer-robots/). Then it was to find a ball and a goal, now it is to read a display.
 
 ## What I took home
 

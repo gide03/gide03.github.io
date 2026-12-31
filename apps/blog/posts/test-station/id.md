@@ -5,7 +5,7 @@ summary: Saya membangun dari nol sistem pengetesan untuk firmware meter listrik.
 stack: Python, OpenCV, Azure Pipelines
 ---
 
-Firmware meter listrik berubah terus selama dikembangkan, dan setiap perubahan bisa merusak sesuatu yang kemarin masih benar. Mengeceknya dengan tangan, satu meter demi satu meter, lambat dan mudah terlewat. Karena itu di pekerjaan saya sebelumnya, di [PT Mecoindo](../mecoindo/), ada **test station**: sebuah alat yang memegang meter, menyambung ke titik-titik ujinya, lalu mengetesnya sendiri.
+Firmware meter listrik berubah terus selama dikembangkan, dan setiap perubahan bisa merusak sesuatu yang kemarin masih benar. Mengeceknya dengan tangan, satu meter demi satu meter, lambat dan mudah terlewat. Karena itu di pekerjaan saya sebelumnya, di [PT Mecoindo](mecoindo/), ada **test station**: sebuah alat yang memegang meter, menyambung ke titik-titik ujinya, lalu mengetesnya sendiri.
 
 Mekanik station itu bukan buatan saya. Bagian saya adalah menghidupkannya: sistem pengetesannya saya buat dari nol, lengkap dengan semua servis yang dibutuhkannya.
 
@@ -44,7 +44,7 @@ Sebagian hal hanya bisa dilihat di layar meter. Untuk itu saya mengembangkan bag
 
 Di foto itu teks "Hello world. 1" sedang berjalan dari kanan ke kiri. Program membacanya frame demi frame, sekitar 9 frame per detik. Di terminal terlihat katanya tumbuh huruf demi huruf saat masuk ke layar, lalu terpotong lagi saat keluar di sisi kiri: `'worl'` menjadi `'world'`, dan `'Hello'` menjadi `'ello'`, lalu `'llo'`.
 
-Saya sudah pernah memakai OpenCV, di [robot sepak bola semasa kuliah](../soccer-robots/). Dulu untuk mencari bola dan gawang, sekarang untuk membaca layar.
+Saya sudah pernah memakai OpenCV, di [robot sepak bola semasa kuliah](soccer-robots/). Dulu untuk mencari bola dan gawang, sekarang untuk membaca layar.
 
 ## Yang saya bawa pulang
 
