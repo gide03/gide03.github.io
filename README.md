@@ -8,6 +8,7 @@ The published site is the build output in `dist/`.
 | `index.html`, `style.css` | Portfolio page, with the English text. Static, no build |
 | `projects.js` | The project catalog. Copy a block to add a project; one with a demo becomes a short link under the island |
 | `site.js` | Indonesian page text, language switch, draws the catalog |
+| `portrait.webp` | The photo beside the introduction, 608x760; a phone shows a square part of it |
 | `steam-island.webp`, `steam-island-night.webp` | The island under the introduction, by day and for dark mode, 1600x760 |
 | `apps/virtual-meter/` | DLMS/COSEM meter demo |
 | `apps/steam-island/` | Steam train diorama on a floating island, in three.js |
