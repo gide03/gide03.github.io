@@ -5,7 +5,7 @@ summary: Saya membangun dari nol sistem pengetesan untuk firmware meter listrik.
 stack: Python, OpenCV, Azure Pipelines
 ---
 
-Firmware meter listrik berubah terus selama dikembangkan, dan setiap perubahan bisa merusak sesuatu yang kemarin masih benar. Mengeceknya dengan tangan, satu meter demi satu meter, lambat dan mudah terlewat. Karena itu di pekerjaan saya ada **test station**: sebuah alat yang memegang meter, menyambung ke titik-titik ujinya, lalu mengetesnya sendiri.
+Firmware meter listrik berubah terus selama dikembangkan, dan setiap perubahan bisa merusak sesuatu yang kemarin masih benar. Mengeceknya dengan tangan, satu meter demi satu meter, lambat dan mudah terlewat. Karena itu di pekerjaan saya sebelumnya, di [PT Mecoindo](../mecoindo/), ada **test station**: sebuah alat yang memegang meter, menyambung ke titik-titik ujinya, lalu mengetesnya sendiri.
 
 Mekanik station itu bukan buatan saya. Bagian saya adalah menghidupkannya: sistem pengetesannya saya buat dari nol, lengkap dengan semua servis yang dibutuhkannya.
 
