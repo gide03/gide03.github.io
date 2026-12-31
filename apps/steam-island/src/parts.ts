@@ -30,9 +30,10 @@ export interface Piece { mesh: Mesh; matrix: Matrix4 }
 
 /**
  * One shape from many. Each corner carries the colour, the roughness and the metalness of the material it had, for `cornerMaterial`.
+ * `kept`: the new mesh keeps the material that all pieces share, so a corner carries only the colour that the model painted on it.
  * Normals and colours are stored in one byte for each number: the shapes are many.
  */
-export function paint(pieces: Piece[]) {
+export function paint(pieces: Piece[], kept = false) {
   let corners = 0, indices = 0;
   for (const { mesh } of pieces) {
     const n = mesh.geometry.getAttribute('position').count;
@@ -43,13 +44,14 @@ export function paint(pieces: Piece[]) {
   let a = 0, b = 0;
   for (const { mesh, matrix } of pieces) {
     const at = mesh.geometry.getAttribute('position'), up = mesh.geometry.getAttribute('normal'), order = mesh.geometry.index, m = mesh.material as MeshStandardMaterial;
-    const tone = [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness].map(v => Math.round(Math.min(1, v) * 255));
+    const tone = [kept ? 1 : m.color.r, kept ? 1 : m.color.g, kept ? 1 : m.color.b, m.roughness, m.metalness].map(v => Math.min(1, v) * 255);
+    const tint = m.vertexColors ? mesh.geometry.getAttribute('color') : undefined;
     turn.getNormalMatrix(matrix);
     for (let k = 0; k < at.count; k++) {
       P.fromBufferAttribute(at, k).applyMatrix4(matrix).toArray(position, (a + k) * 3);
       if (up) { P.fromBufferAttribute(up, k).applyMatrix3(turn).normalize(); normal.set([P.x * 127, P.y * 127, P.z * 127], (a + k) * 3); }
-      colour.set(tone.slice(0, 3), (a + k) * 3);
-      surface.set(tone.slice(3), (a + k) * 2);
+      colour.set(tint ? [tone[0] * tint.getX(k), tone[1] * tint.getY(k), tone[2] * tint.getZ(k)] : [tone[0], tone[1], tone[2]], (a + k) * 3);
+      surface.set([tone[3], tone[4]], (a + k) * 2);
     }
     const count = order ? order.count : at.count;
     for (let k = 0; k < count; k++) index[b + k] = a + (order ? order.getX(k) : k);

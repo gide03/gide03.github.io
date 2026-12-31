@@ -3,9 +3,9 @@ import { ACESFilmicToneMapping, DirectionalLight, HemisphereLight, Mesh, PCFShad
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIGHT, type Time } from './daylight';
 import { BOTTOM, Island, RADIUS, SCALE, smallScreen, TOP, type IslandFile } from './island';
-import { FRAME, STAND } from './ropebridge';
+import { FAR, FRAME, STAND } from './ropebridge';
 import { buildScenery } from './scenery';
-import type { StationId } from './stations';
+import type { StationId, StationModels } from './stations';
 import { awake, hush, openSound, wake, whistle as playWhistle, type Sound } from './sound';
 import { Track } from './track';
 import { Smoke } from './smoke';
@@ -35,9 +35,10 @@ export interface World {
 const CRUISE = 6.5, GAIN = 2.2, BRAKE = 1.8;     // a ride between two stations: top speed, and how fast it speeds up and slows down
 const PARKED = { out: 13, up: 7.5 }, RIDE = { out: 19, up: 13 };   // the tour camera at a station, and on a ride for a visitor who wants little motion: how far outside the track, and how high
 const WAIT = 9.5;       // how far behind the tunnel it waits for the train
-const AIM: Record<StationId, number> = { metering: 0, robotics: 2.6, blog: 0 };   // where the tour camera looks at a station, ahead of the train: the robot arm stands there
+const FLIGHT = 2.4;     // seconds that the camera flies to the pictures on the rope bridge
+const AIM: Record<StationId, number> = { metering: -2.2, robotics: -3, blog: 0.4 };   // where the tour camera looks at a station, ahead of the locomotive: the middle of the station
 
-export interface Assets { island: IslandFile }
+export interface Assets { island: IslandFile; stations: StationModels }
 
 /**
  * The train comes out of the tunnel at full speed; send it to its first station with `goTo`. A visitor who wants little motion (`calm`) finds it standing at `at`.
@@ -51,7 +52,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  renderer.shadowMap.autoUpdate = !small;
+  renderer.shadowMap.autoUpdate = false;     // see tick
   renderer.shadowMap.needsUpdate = true;
 
   const scene = new Scene(), camera = new PerspectiveCamera(42, 1, 0.1, 800);
@@ -66,7 +67,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   // The model brings the centre line of its track, in metres. The train is taken out of the model first: the scenery makes one mesh of what is left.
   const model = new Island(assets.island), track = new Track((model.node('train').userData.track as number[]).map(v => v * SCALE));
-  const train = new Train(model), scenery = buildScenery(track, model, small, start.calm), smoke = new Smoke(small ? 130 : 240);
+  const train = new Train(model, small), scenery = buildScenery(track, model, assets.stations, small, start.calm), smoke = new Smoke(small ? 130 : 240);
   const tunnelIn = scenery.tunnel.from, tunnelOut = scenery.tunnel.to, NOSE = train.nose;
   const island = scenery.group;     // the island and all that rides on it; it bobs a little
   island.add(train.group, smoke.mesh);
@@ -86,6 +87,9 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     if (view === 'tour') held = true;
   };
   controls.addEventListener('start', stopTurning);
+  let busy = 0, odd = false;        // busy: until when something moves the camera or the train, on the clock of the page
+  const moved = () => { busy = performance.now() + 500; };
+  controls.addEventListener('change', moved);
 
   const place = (id: StationId) => scenery.stations.find(st => st.id === id)!.s;
   let goal: { s: number; arrived: () => void } | null = null, held = false, cover = 0, stop = start.at;   // held: the visitor turned the tour camera by hand
@@ -97,6 +101,29 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   const orbitFrom = camera.position.clone(), a = new Vector3(), b = new Vector3(), dir = new Vector3(), outward = new Vector3(), look = new Vector3();
   const eye = [0, 0, 0, 0, 0], move = [0, 0, 0, 0, 0];      // the place of the tour camera (see follow), and how fast it changes
   const middleOfIsland = controls.target.clone();
+  // The flight to the pictures: from where the camera was and what it looked at, how wide it saw and how far its picture was moved up; fly goes from 0 to 1.
+  const flyFrom = new Vector3(), flyLook = new Vector3(), via = new Vector3();
+  let fly = 1, flown = 1, flyFov = 42, flyLift = 0;
+  // At the pictures the visitor stands back and can come closer: 0 is far, 1 is close. The wheel and two fingers change `near`, and `zoom` follows it.
+  let zoom = 0, near = 0;
+  const wheel = (e: WheelEvent) => {
+    if (view !== 'photos') return;
+    e.preventDefault();       // the page does not scroll
+    near = Math.min(1, Math.max(0, near - e.deltaY * (e.deltaMode ? 0.03 : 0.0012)));
+  };
+  const fingers = new Map<number, [number, number]>();
+  let spread = 0;
+  const apart = () => { const [p, q] = [...fingers.values()]; return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+  const finger = (e: PointerEvent) => {
+    if (e.type === 'pointerup' || e.type === 'pointercancel') { fingers.delete(e.pointerId); return; }
+    if (view !== 'photos' || (e.type === 'pointermove' && !fingers.has(e.pointerId))) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size !== 2) return;
+    if (e.type === 'pointermove') near = Math.min(1, Math.max(0, near + (apart() - spread) / 180));
+    spread = apart();
+  };
+  canvas.addEventListener('wheel', wheel, { passive: false });
+  for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) canvas.addEventListener(kind, finger);
 
   let lights = !small || lightTo.lamps > 0;        // whether the lamps are part of the scene; only a phone takes them out by day
   function applyLight() {
@@ -124,10 +151,11 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   function lens() {
     const wide = view === 'cab' ? 64 : 42, half = scenery.photos.half * 1.6;     // a picture with some room round it
-    if (view === 'photos') camera.fov = 2 * Math.atan(Math.max(half, half * FRAME / (width / height)) / STAND) * 180 / Math.PI;
+    const photoFov = 2 * Math.atan(Math.max(half, half * FRAME / (width / height)) / STAND) * 180 / Math.PI;
+    if (view === 'photos') camera.fov = flyFov + (photoFov - flyFov) * flown;
     else camera.fov = width < height ? Math.min(82, wide * (height / width) ** 0.75) : wide;   // a tall screen needs a wider view to show the whole island
     if (view === 'tour' && cover) camera.setViewOffset(width, height, 0, Math.min(cover, height * 0.6) / 2, width, height);
-    else if (view === 'photos') camera.setViewOffset(width, height, 0, height * 0.08, width, height);     // the buttons are below the picture
+    else if (view === 'photos') camera.setViewOffset(width, height, 0, flyLift + (height * 0.08 - flyLift) * flown, width, height);     // the buttons are below the picture
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
@@ -187,7 +215,13 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     if (waiting) { last = now; return; }
-    if (small) { easeOff(now - last); if (drawn++ % 3 === 0) renderer.shadowMap.needsUpdate = true; }
+    // An island where only the smoke and the animals move is drawn in every second frame: half the work, and nobody sees it.
+    if (goal || speed !== 0 || want !== 0 || turned < 1 || fly < 1 || Math.abs(photo - shot) > 0.01 || Math.abs(near - zoom) > 0.002) busy = now + 3000;
+    const still = now > busy;
+    if (still && (odd = !odd)) return;
+    if (small && !still) easeOff(now - last);
+    // The shadows are not made again for every picture: a phone makes them for every third one, and for every second one of a still island.
+    if (drawn++ % (small ? (still ? 2 : 3) : (still ? 1 : 2)) === 0) renderer.shadowMap.needsUpdate = true;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now; time += dt;
     resize();
@@ -242,8 +276,22 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       const f = scenery.photos.frames, last = f.length - 1;
       shot += (photo - shot) * (1 - Math.exp(-dt * 4));
       const i = Math.min(last - 1, Math.max(0, Math.floor(shot))), k = shot - i;
-      island.localToWorld(camera.position.lerpVectors(f[i].eye, f[i + 1].eye, k));
-      camera.lookAt(island.localToWorld(a.lerpVectors(f[i].at, f[i + 1].at, k)));
+      zoom += (near - zoom) * (1 - Math.exp(-dt * 6));
+      const back = FAR + (STAND - FAR) * zoom;
+      a.lerpVectors(f[i].at, f[i + 1].at, k);
+      island.localToWorld(b.lerpVectors(f[i].front, f[i + 1].front, k).normalize().multiplyScalar(back).add(a));
+      island.localToWorld(a);
+      if (fly < 1) {
+        // It rises over the island on the side of the pictures, turns to them early, and comes down in front of the first one.
+        fly = Math.min(1, fly + dt / FLIGHT);
+        flown = fly * fly * fly * (fly * (fly * 6 - 15) + 10);
+        const turn = Math.min(1, fly * 1.5), r = 1 - flown;
+        via.subVectors(b, a).multiplyScalar(7 / back).add(a).setY(a.y + 3.5);
+        camera.position.copy(flyFrom).multiplyScalar(r * r).addScaledVector(via, 2 * r * flown).addScaledVector(b, flown * flown);
+        camera.lookAt(a.lerpVectors(flyLook, a, turn * turn * (3 - 2 * turn)));
+        lens();
+      }
+      else { camera.position.copy(b); camera.lookAt(a); }
     }
     else if (view === 'chase') {
       train.locomotive.getWorldPosition(a);
@@ -285,7 +333,7 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
 
   // The graphics driver makes the shaders in the background; the page stays alive meanwhile.
   let gone = false;
-  const begin = () => { if (!gone) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+  const begin = () => { if (!gone) { last = performance.now(); frame = requestAnimationFrame(tick); scenery.photos.load(); } };
   resize();
   const ready = renderer.compileAsync(scene, camera).then(begin, begin);
 
@@ -302,6 +350,16 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
     setView(v) {
       if (v === view) return;
       if (view === 'orbit') orbitFrom.copy(camera.position);
+      if (v === 'photos') {
+        // The flight starts where the camera is, looking at what it looks at now. A visitor who wants little motion stands there at once.
+        const first = island.localToWorld(a.copy(scenery.photos.frames[photo].at));
+        flyFrom.copy(camera.position);
+        flyLook.copy(flyFrom).addScaledVector(camera.getWorldDirection(b), flyFrom.distanceTo(first));
+        flyFov = camera.fov;
+        flyLift = view === 'tour' && cover ? Math.min(cover, height * 0.6) / 2 : 0;
+        fly = flown = start.calm ? 1 : 0;
+        zoom = near = 0;
+      }
       view = v;
       controls.enabled = v === 'orbit' || v === 'tour';
       held = false;
@@ -332,6 +390,9 @@ export function createWorld(canvas: HTMLCanvasElement, assets: Assets, start: { 
       document.removeEventListener('visibilitychange', sleep);
       cancelAnimationFrame(frame);
       controls.removeEventListener('start', stopTurning);
+      controls.removeEventListener('change', moved);
+      canvas.removeEventListener('wheel', wheel);
+      for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) canvas.removeEventListener(kind, finger);
       controls.dispose();
       scene.traverse(o => {
         if (!(o instanceof Mesh)) return;

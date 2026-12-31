@@ -12,7 +12,7 @@ import { SCALE, type Island } from './island';
 import { rng } from './noise';
 import { flat } from './parts';
 import { addRopeBridge, type PhotoBridge } from './ropebridge';
-import { buildStations, type Station } from './stations';
+import { buildStations, type Station, type StationModels } from './stations';
 import type { Track } from './track';
 
 export interface Scenery {
@@ -33,7 +33,7 @@ const ANIMALS = ['deer', 'fawn', 'sheep_1', 'sheep_2', 'owl', 'duck_1', 'duck_2'
 const GLOW: Record<string, [number, number]> = { lamp_glow: [0.35, 4], cottage_glow: [1, 6], screen_glow: [2, 2.6], glass_cyan: [1, 2.2], owl_eye: [1, 3] };
 
 /** `island`: the train is taken out of it already. `calm`: the animals stand still. */
-export function buildScenery(track: Track, island: Island, small: boolean, calm: boolean): Scenery {
+export function buildScenery(track: Track, island: Island, models: StationModels, small: boolean, calm: boolean): Scenery {
   const group = new Group(), sky = new Group(), random = rng(11);
   const P = new Vector3();
   const add = (g: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial, parent: Object3D = group, shadow = true) => {
@@ -51,7 +51,7 @@ export function buildScenery(track: Track, island: Island, small: boolean, calm:
   }
   const leaves = island.corners('great_tree_crown');
 
-  const photos = addRopeBridge(group, island), stations = buildStations(group, track, island), crossing = buildCrossing(group, track, island);
+  const photos = addRopeBridge(group, island, small), stations = buildStations(group, track, island, models, small), crossing = buildCrossing(group, track, island);
 
   // The animals. The animation was made for the model in metres, so the ways it moves them become longer.
   const animals = new Group(), mixer = new AnimationMixer(animals), idle = island.clips.find(c => c.name === 'animals_idle');
@@ -114,7 +114,7 @@ export function buildScenery(track: Track, island: Island, small: boolean, calm:
   return {
     group, sky, stations: stations.list, photos, tunnel,
     update(time, dt, train) {
-      stations.update(time);
+      stations.update(time, dt);
       mixer.update(dt);
       birds.update(dt);
       fireflies.update(time);

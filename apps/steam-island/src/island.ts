@@ -32,12 +32,13 @@ const partOf = (o: Object3D): o is Mesh => o instanceof Mesh && o.userData.name 
 export class Island {
   /** Materials that shine, by name: lamps, windows, screens. */
   readonly glow = new Map<string, MeshStandardMaterial>();
-  /** Where the lamps are (the material `lamp_glow`); known after `join`. */
+  /** Where the lamps are (the material `lamp_glow`); known after `join`. The stations add theirs. */
   readonly lamps: Vector3[] = [];
   readonly clips: AnimationClip[];
   private readonly root: Group;
   private readonly nodes = new Map<string, Object3D>();
   private readonly large = new Map<BufferGeometry, BufferGeometry>();
+  private readonly cleared: ((x: number, z: number) => boolean)[] = [];
 
   constructor(file: IslandFile) {
     this.root = file.scene;
@@ -108,6 +109,25 @@ export class Island {
     return top;
   }
 
+  /** Puts a second one of a node into the island. `move` takes the first one, in the frame and the units of the page, to where the second stands. */
+  copy(name: string, move: Matrix4) {
+    const first = this.node(name), second = first.clone();
+    this.root.add(second);
+    new Matrix4().copy(this.root.matrixWorld).invert().multiply(move).multiply(first.matrixWorld).decompose(second.position, second.quaternion, second.scale);
+    second.updateMatrixWorld(true);
+    return second;
+  }
+
+  /** Takes a node with all below it out of the island for good. */
+  drop(name: string) {
+    this.node(name).removeFromParent();
+  }
+
+  /** The plants and stones that the model scatters do not grow where `inside` says so: something else stands there. */
+  clear(inside: (x: number, z: number) => boolean) {
+    this.cleared.push(inside);
+  }
+
   /** Makes one mesh of all that was not taken out, and one for each material that shines, and puts them into `group`. */
   join(group: Group) {
     const simple: Piece[] = [], shining = new Map<Material, Piece[]>(), copy = new Matrix4();
@@ -119,7 +139,8 @@ export class Island {
       if (!(o instanceof InstancedMesh)) { list.push({ mesh: o, matrix: o.matrixWorld }); return; }
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, copy);
-        list.push({ mesh: o, matrix: new Matrix4().multiplyMatrices(o.matrixWorld, copy) });
+        const matrix = new Matrix4().multiplyMatrices(o.matrixWorld, copy), x = matrix.elements[12], z = matrix.elements[14];
+        if (!this.cleared.some(inside => inside(x, z))) list.push({ mesh: o, matrix });
       }
     });
     const ground = new Mesh(paint(simple), cornerMaterial());
@@ -127,7 +148,7 @@ export class Island {
     ground.castShadow = ground.receiveShadow = true;
     group.add(ground);
     for (const [material, pieces] of shining) {
-      const mesh = new Mesh(paint(pieces), material);
+      const mesh = new Mesh(paint(pieces, true), material);
       mesh.name = material.name;
       group.add(mesh);
       if (material.name !== 'lamp_glow') continue;
