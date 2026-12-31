@@ -1,7 +1,7 @@
 ---
 title: Five years at PT Mecoindo (Itron)
 date: 2026-12-31
-summary: From 2020 to 2025 I worked at PT Mecoindo, the Itron company in Indonesia. There I learned industrial-grade embedded - STM32MP1, STM32L5, LoRa, Zigbee, DLMS - and met the people behind it.
+summary: From 2020 to 2025 I worked at PT Mecoindo, the Itron company in Indonesia. There I learned industrial-grade embedded - STM32MP151, STM32L562, LoRa, Zigbee, DLMS - and met the people behind it.
 stack: C, STM32, LoRa, Zigbee, DLMS/COSEM, Python, OpenCV
 ---
 
@@ -26,13 +26,13 @@ At Mecoindo the question changed. It was no longer "does it work?" but "will it 
 
 It is also where I met chips, radios and a protocol that I had not known at university.
 
-### STM32MP1: a microcontroller meets Linux
+### STM32MP151: a microcontroller meets Linux
 
-The STM32MP15x line (MP151, MP153 and MP157) has two kinds of processor in one chip. The **Cortex-A7** runs Linux: network, files, applications. The **Cortex-M4** runs firmware like an ordinary microcontroller, for the work that has to be exactly on time. The new question is *who does what*, because Linux does not promise that a task runs at an exact microsecond.
+The STM32MP151, of the STM32MP1 family, has two kinds of processor in one chip. The **Cortex-A7** runs Linux: network, files, applications. The **Cortex-M4** runs firmware like an ordinary microcontroller, for the work that has to be exactly on time. The new question is *who does what*, because Linux does not promise that a task runs at an exact microsecond.
 
-### STM32L5: low power and secure
+### STM32L562: low power and secure
 
-The STM32L5 (STM32L552 and STM32L562) has a **Cortex-M33** with **TrustZone**, and is designed for very low power. The life of a battery device depends on how long it can sleep. TrustZone divides the chip into a secure side and a normal side, so secret keys are kept apart from the application.
+The STM32L562, of the STM32L5 family, has a **Cortex-M33** with **TrustZone**, and is designed for very low power. The life of a battery device depends on how long it can sleep. TrustZone divides the chip into a secure side and a normal side, so secret keys are kept apart from the application. The chip also has hardware of its own for AES encryption.
 
 ### LoRa and Zigbee: far, or many
 
@@ -56,7 +56,9 @@ It works in two steps. OpenCV separates the letters from the background and find
 
 ## The people
 
-What I remember most is not the machines but the people. These are my last photos with my friends there.
+What I remember most is not the machines but the people. Mecoindo was a place where I was accepted, and where we supported each other. I was lucky to be among so many good people.
+
+That is also why it was not easy to leave. But I had to grow further, and in 2025 I moved on. These are my last photos with my friends there.
 
 ![Together in front of the office](team-outside-wide.jpg)
 ![In the testing area. On the right, meters mounted on a rack](team-lab-wide.jpg)
