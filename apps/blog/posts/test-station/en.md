@@ -5,7 +5,7 @@ summary: I built the test system for electricity meter firmware from scratch. Th
 stack: Python, OpenCV, Azure Pipelines
 ---
 
-The firmware of an electricity meter keeps changing while it is developed, and every change can break something that was right the day before. Checking it by hand, one meter after another, is slow and easy to get wrong. So at my work there is a **test station**: a machine that holds a meter, connects to its test points, and tests it by itself.
+The firmware of an electricity meter keeps changing while it is developed, and every change can break something that was right the day before. Checking it by hand, one meter after another, is slow and easy to get wrong. So at my previous job, at [PT Mecoindo](../mecoindo/), there was a **test station**: a machine that held a meter, connected to its test points, and tested it by itself.
 
 I did not build the mechanics of the station. My part was to bring it to life: I made the test system from scratch, with all the services it needs.
 
