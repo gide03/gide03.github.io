@@ -46,10 +46,6 @@ Di foto itu teks "Hello world. 1" sedang berjalan dari kanan ke kiri. Program me
 
 Saya sudah pernah memakai OpenCV, di [robot sepak bola semasa kuliah](../soccer-robots/). Dulu untuk mencari bola dan gawang, sekarang untuk membaca layar.
 
-## Listriknya juga
-
-Meter listrik bekerja dengan listrik PLN, jadi station ini pun begitu. Karena sistem pengetesannya saya buat dari nol, saya tahu jalur-jalurnya. Kalau ada gangguan di sisi kelistrikan, saya bisa menanganinya sendiri lebih dulu, sebelum harus memanggil teknisi.
-
 ## Yang saya bawa pulang
 
 Pekerjaan ini mengajari saya bahwa mengetes firmware bukan hanya soal menulis kasus uji. Ada alatnya, ada listriknya, ada kameranya, dan ada pipeline yang menjalankan semuanya. Tes baru bisa dipercaya kalau semua bagian itu bekerja bersama.
