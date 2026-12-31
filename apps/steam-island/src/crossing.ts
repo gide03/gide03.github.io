@@ -13,6 +13,8 @@ const WARN = 0.3, TURN = 1.15;      // seconds that the lamps flash before the a
 const AHEAD = 2.3, NEAR = 9;        // the lamps start this many seconds before the train arrives (more than WARN + TURN), and at least this far ahead of it: it can be speeding up
 const LAMP = 0.00085;               // radius of a red lamp, in metres of the model
 
+const CLEAR = 0.3;                 // how far the post moves off the track when it is turned to the road, so that its cross is not in the way of the arm
+
 /** Where the train is: its front along the track, its length and its speed. */
 export interface Passing { front: number; length: number; speed: number }
 
@@ -32,7 +34,14 @@ export function buildCrossing(group: Group, track: Track, island: Island) {
   // The red lamps: the model draws them as dark red discs, two on each side of the post. A disc that can shine goes just in front of each.
   // They are the red corners of the post below its cross, left and right of the post; all this in the frame and the metres of the model.
   const post = island.node('crossing_signal'), back = post.matrixWorld.clone().invert(), red = island.corners('crossing_signal', 'signal_red').map(p => p.applyMatrix4(back));
-  const posts = [post, island.copy('crossing_signal', move)];
+  // In the model the post faces along the track. Here it faces along the road, so that one who comes from outside sees the cross and the lamps.
+  const foot = post.getWorldPosition(new Vector3()), front = new Vector3(0, 0, 1).transformDirection(post.matrixWorld);
+  const out = new Vector3().setFromMatrixColumn(frame(track.nearest(foot.x, foot.z).s), 0);
+  const turned = new Matrix4().makeTranslation(foot.clone().addScaledVector(out, CLEAR))
+    .multiply(new Matrix4().makeRotationY(Math.atan2(out.x, out.z) - Math.atan2(front.x, front.z)))
+    .multiply(new Matrix4().makeTranslation(foot.clone().negate()));
+  const posts = [turned, move.clone().multiply(turned)].map(to => island.copy('crossing_signal', to));
+  island.drop('crossing_signal');
   island.copy('crossing_gate_post', move);
   const lamps = posts.map(at => [-1, 1].map(side => {
     const own = red.filter(p => p.x * side > 0.001 && p.y < 0.012), low = Math.min(...own.map(p => p.y)), high = Math.max(...own.map(p => p.y));
