@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { DICT, firstLang, type Lang } from './i18n';
-import { loadBridge } from './bridge';
 import { timeNow, TIMES, type Time } from './daylight';
 import { loadIsland } from './island';
-import { FRAMES, loadRopeBridge } from './ropebridge';
+import { FRAMES } from './ropebridge';
 import { onProgress } from './progress';
 import { loadStations, type StationId } from './stations';
-import { loadTrain } from './train';
 import { createWorld, type View, type World } from './world';
 
 const VIEWS: Exclude<View, 'tour' | 'photos'>[] = ['orbit', 'chase', 'cab'];
@@ -39,11 +37,11 @@ export function App() {
   useEffect(() => {
     let gone = false, made: World | null = null;
     onProgress(arrived => { if (!gone) setShare(before => Math.max(before, arrived)); });
-    Promise.all([loadTrain(), loadIsland(), loadStations(), loadBridge(), loadRopeBridge()]).then(async ([train, island, stations, bridge, ropeBridge]) => {
+    Promise.all([loadIsland(), loadStations()]).then(async ([island, stations]) => {
       // Making the world keeps the page busy for a moment, so the full bar is painted first.
       await new Promise(done => { setTimeout(done, 80); });
       if (gone) return;
-      made = world.current = createWorld(canvas.current!, { train, island, stations, bridge, ropeBridge }, { time, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
+      made = world.current = createWorld(canvas.current!, { island, stations }, { time, calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches, at: STATIONS[0].id }, id => labels.current[id] ?? null);
       made.setSpeed(moving ? kmh / KMH : 0);
       made.goTo(STATIONS[0].id, () => setRiding(false));
       made.setView(view);
@@ -191,6 +189,7 @@ export function App() {
       )}
       {phase === 'running' && view === 'photos' && (
         <section className="panel" aria-label={t.album}>
+          <p className="hint">{t.zoom}</p>
           <p className="caption" aria-live="polite">{t.wedding} <span>{shot + 1} / {FRAMES}</span></p>
           <div className="row">
             <button type="button" className="chip" aria-label={t.prevPhoto} disabled={!shot} onClick={() => show(shot - 1)}>{'\u2190'}</button>

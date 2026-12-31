@@ -1,28 +1,67 @@
-// The three stations of the island. Each stands for one kind of project in the portfolio and has a name board and a model of its own with parts that move:
+// The three stations of the island. Each stands for one kind of project in the portfolio and has a model of its own with parts that move:
 // Robotics a robot arm and a dish, Metering an electricity meter that counts, a meter disc and a flow meter. Nothing moves at Personal Blog.
-// The models come from the .sculta scripts in tools/. Angles are the island model's (degrees, counter-clockwise from +x, seen from above).
+// The models come from the .sculta scripts in tools/. They were made for another track and a larger train, so they are made smaller here and bent
+// to the track of the island. The name boards are part of the island model.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, Vector3,
-  type Material, type Matrix4, type Object3D
+  Box3, CanvasTexture, Group, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, Vector3,
+  type BufferGeometry, type Material, type Object3D
 } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Island } from './island';
-import { flat } from './parts';
+import { cornerMaterial, paint, plain, type Piece } from './parts';
 import { track as count } from './progress';
 import type { Track } from './track';
 
 export type StationId = 'robotics' | 'metering' | 'blog';
-export interface Station { id: StationId; /** Where along the track. */ s: number; /** Where its name floats, in the frame of the island. */ anchor: Vector3 }
+export interface Station { id: StationId; /** Where along the track the locomotive stops. */ s: number; /** Where its name floats, in the frame of the island. */ anchor: Vector3 }
 
-// Where the train is at each station, how high its name floats, where its name board stands ([angle, sideways from the track], positive is away from the
-// island centre), and `model`: the angle of the origin of its model, which lies on the centre line of the track.
-const PLACES: { id: StationId; name: string; colour: string; at: number; label: number; board: [number, number]; model: number }[] = [
-  { id: 'blog', name: 'PERSONAL BLOG', colour: '#2e7d4f', at: 24, label: 5, board: [4.5, 2.5], model: 24 },
-  { id: 'metering', name: 'METERING', colour: '#1b569f', at: 279.5, label: 6.2, board: [262, 2.5], model: 279.5 },
-  { id: 'robotics', name: 'ROBOTIKA', colour: '#c2571a', at: 176, label: 5.6, board: [196.5, 2.5], model: 173.5 }
+const SIZE = 0.72;      // the models are drawn this much smaller
+const BASE = 0.08;      // where the ground of a model lies; the grass of the island is at 0.1
+const LABEL = 3.3;      // how high the names float
+
+/**
+ * How a model is fitted to the island. In a model x points away from the island centre, z is the direction of travel, and its origin is on the centre
+ * line of a track that curves with `radius`. Lengths in `at`, `stop`, `side` and `clear` are those of the page, all others those of the model.
+ */
+interface Fit {
+  at: number;                                    // where the origin of the model lies along the track
+  stop: number;                                  // the locomotive stops this far ahead of it
+  side: number;                                  // the model is moved this far away from the island centre, clear of the train
+  radius: number;
+  bent: string[];                                // parts that follow the track: each corner goes where the track takes it. All others stay straight
+  on: Record<string, string>;                    // parts that stand on another part or belong to it, and go where that one goes
+  label: [number, number];                       // the name floats over this place (x, z)
+  lights: [number, number, number][];            // lamps for the night; a phone has only the first
+  clear: [number, number, number, number][];     // trees, bushes and stones of the island are left out here: from and to along the track, counted from `at`, and from and to sideways
+}
+const FIT: Record<StationId, Fit> = {
+  metering: {
+    at: 10.3, stop: 2.6, side: 0.12, radius: 14.2, bent: ['inner', 'outer', 'fence'], on: { disc: 'classic', lcd: 'smart', needle: 'tower', pole: 'house' },
+    label: [-2.5, 0.5], lights: [[-2.3, 2.1, 0.4]], clear: [[-3.7, 3.3, -3.4, 3]]
+  },
+  robotics: {
+    at: 35.8, stop: 3.7, side: 0.36, radius: 15, bent: ['platform', 'slab', 'cable'], on: { dish: 'tower' },
+    label: [2.4, -2.8], lights: [[1.9, 2.5, -0.95], [1.9, 2.1, -2.7]], clear: [[-4.3, 4.5, 0.4, 3.6]]
+  },
+  blog: {
+    at: 79.6, stop: -0.2, side: 0, radius: 15.2, bent: ['deck', 'beds'],
+    on: { climbers: 'pergola', desk: 'pergola', shelf: 'pergola', posts: 'pergola', letterbox: 'pergola', bench: 'garden', lamp: 'garden' },
+    label: [2.4, -0.3], lights: [[2.4, 2.0, 0], [-5.03, 1.6, 3.2]], clear: [[-4, 3.7, 0.5, 3], [0.9, 5.1, -5.6, -2]]
+  }
+};
+// What the island model has at its stops, which the stations replace.
+const REPLACED = [
+  'station_platform', 'station_shelter', 'station_bench_1', 'station_bench_2', 'station_lamp', 'water_tower', 'utility_yard', 'utility_meter', 'utility_cabinet',
+  'utility_shed', 'utility_fence', 'solar_stop_platform', 'solar_stop_shelter', 'solar_stop_crate', 'street_lamp_1', 'lab_pad', 'lab_tower', 'robot_arm_base',
+  'pergola', 'pergola_vines', 'pergola_pots', 'flower_bed_right', 'street_lamp_2'
 ];
+// Lamps of the island model that light the ground at night: the nodes that mark them, and how strong each is. A phone has none of these.
+const LAMPS: [string, number][] = [
+  ['light_name_board_blog', 1], ['light_name_board_metering', 1], ['light_name_board_robotics', 1], ['light_garden_lantern', 1], ['light_cottage', 1.3]
+];
+const CAT: [number, number, number] = [-1.8, 0.41, 3.1];     // the cat of the island sits here on the platform of Metering
 
 /** A picture drawn by code. `draw` gets a pen for a canvas of w by h pixels. */
 function picture(w: number, h: number, draw: (pen: CanvasRenderingContext2D) => void) {
@@ -45,148 +84,141 @@ export async function loadStations(): Promise<StationModels> {
   return { robotics, metering, blog };
 }
 
-/** A material without pictures or light of its own. Its colour, roughness and metalness can go into the corners of a mesh. */
-const plain = (m: Material): m is MeshStandardMaterial => m instanceof MeshStandardMaterial && !m.transparent && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap
-  && !m.aoMap && !m.emissiveMap && m.emissive.getHex() === 0;
+const named = (o: Object3D) => (o.userData.name as string | undefined) ?? o.name;
 
-/** Takes its colour, roughness and metalness from the corners, so meshes of different materials can be one mesh and look the same as before. */
-function cornerMaterial(like: MeshStandardMaterial) {
-  const m = new MeshStandardMaterial({ vertexColors: true, side: like.side, flatShading: like.flatShading });
-  m.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute vec2 surface;\nvarying vec2 vSurface;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;');
-    shader.fragmentShader = 'varying vec2 vSurface;\n' + shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;');
-  };
-  m.customProgramCacheKey = () => 'corners';
-  return m;
-}
-
-/** A copy of the shape of a mesh in the frame of the model, with its material in the corners. */
-function corners(mesh: Mesh, back: Matrix4) {
-  const from = mesh.geometry as BufferGeometry, m = mesh.material as MeshStandardMaterial, n = from.getAttribute('position').count, paint = m.vertexColors ? from.getAttribute('color') : undefined;
-  const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), colour = new Float32Array(n * 3), surface = new Float32Array(n * 2), index = new Uint32Array(from.index ? from.index.count : n);
-  for (let k = 0; k < n; k++) {
-    for (const [to, name] of [[position, 'position'], [normal, 'normal']] as const) {
-      const a = from.getAttribute(name);
-      if (a) to.set([a.getX(k), a.getY(k), a.getZ(k)], k * 3);
-    }
-    colour.set([m.color.r * (paint?.getX(k) ?? 1), m.color.g * (paint?.getY(k) ?? 1), m.color.b * (paint?.getZ(k) ?? 1)], k * 3);
-    surface.set([m.roughness, m.metalness], k * 2);
-  }
-  for (let k = 0; k < index.length; k++) index[k] = from.index ? from.index.getX(k) : k;
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(position, 3));
-  g.setAttribute('normal', new BufferAttribute(normal, 3));
-  g.setAttribute('color', new BufferAttribute(colour, 3));
-  g.setAttribute('surface', new BufferAttribute(surface, 2));
-  g.setIndex(new BufferAttribute(index, 1));
-  return g.applyMatrix4(mesh.matrixWorld.clone().premultiply(back));
-}
-
-/** Joins the meshes of plain materials into one, and the others by material, for fewer draw calls. The groups in `apart` move, so each keeps its own meshes. */
-function merge(model: Group, apart: Object3D[]) {
-  const sets = new Map<Material | string, Mesh[]>();
-  const collect = (o: Object3D) => {
-    if (apart.includes(o)) return;
-    if (o instanceof Mesh) {
-      const m = o.material as Material, key = plain(m) ? `${m.side} ${m.flatShading}` : m;
-      sets.set(key, [...sets.get(key) ?? [], o]);
-    }
-    o.children.forEach(collect);
-  };
-  collect(model);
-  model.updateWorldMatrix(true, true);
-  const back = model.matrixWorld.clone().invert();
-  for (const [key, meshes] of sets) {
-    if (meshes.length < 2) continue;
-    const joined = typeof key === 'string'
-      ? new Mesh(mergeGeometries(meshes.map(m => corners(m, back))), cornerMaterial(meshes[0].material as MeshStandardMaterial))
-      : new Mesh(mergeGeometries(meshes.map(m => m.geometry.clone().applyMatrix4(m.matrixWorld.clone().premultiply(back)))), key);
-    for (const m of meshes) m.removeFromParent();
-    model.add(joined);
-  }
-}
-
-export function buildStations(group: Group, track: Track, island: Island, models: StationModels) {
-  const list: Station[] = [], lit: MeshStandardMaterial[] = [], lamps: PointLight[] = [], moves: ((time: number, dt: number) => void)[] = [];
-  const P = new Vector3(), T = new Vector3();
-  const part = (g: BufferGeometry, material: Material | Material[], parent: Object3D, shadow = true) => {
-    const m = new Mesh(g, material);
-    m.castShadow = m.receiveShadow = shadow;
-    parent.add(m);
-    return m;
-  };
-  /** A group standing on the ground beside the track: its z axis is the direction of travel, its x axis points away from the island centre. */
-  const spot = ([angle, side]: [number, number]) => {
-    const g = new Group(), s = track.atModel(angle);
-    track.point(s, side, 0, g.position);
-    g.position.y = island.height(g.position.x, g.position.z);
-    g.lookAt(P.copy(g.position).add(track.tangent(s, T)));
-    group.add(g);
-    return g;
-  };
-  const wood = flat(0x5b4130);
-
-  for (const place of PLACES) {
-    const s = track.atModel(place.at);
-    list.push({ id: place.id, s, anchor: track.point(s, 0, place.label, new Vector3()) });
-
-    // Name board: two posts, a board that reads from both sides, and a lamp over it.
-    const board = spot(place.board);
-    const name = picture(512, 144, pen => {
-      pen.fillStyle = '#f4efe0'; pen.fillRect(0, 0, 512, 144);
-      pen.fillStyle = place.colour; pen.fillRect(0, 0, 512, 22); pen.fillRect(0, 122, 512, 22);
-      pen.fillStyle = '#1b222a'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
-      pen.font = '700 62px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      pen.fillText(place.name, 256, 75, 405);
-    });
-    const face = new MeshStandardMaterial({ map: name.texture, emissiveMap: name.texture, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.8 });
-    lit.push(face);
-    for (const z of [-0.95, 0.95]) part(new BoxGeometry(0.1, 3.3, 0.1).translate(0, 1.55, z), wood, board);
-    const sign = new BoxGeometry(0.08, 0.6, 2.1).translate(0, 2.85, 0);     // the name on two sides, wood on the other four
-    sign.clearGroups(); sign.addGroup(0, 12, 0); sign.addGroup(12, 24, 1);
-    part(sign, [face, wood], board);
-    part(new BoxGeometry(0.34, 0.06, 2.3).translate(0, 3.22, 0), wood, board);
-    const lamp = new PointLight(0xffc56b, 0, 11, 1.5);
-    lamp.position.set(-0.9, 3.4, 0);
-    board.add(lamp);
-    lamps.push(lamp);
-  }
-
+/** `few`: only the lamps that are needed, for a phone. */
+export function buildStations(group: Group, track: Track, island: Island, models: StationModels, few: boolean) {
+  const list: Station[] = [], lamps: [PointLight, number][] = [], moves: ((time: number, dt: number) => void)[] = [];
   const glow = new Map<MeshStandardMaterial, number>();    // materials of lamps, and how bright each is by day
-  /** Puts the model of a station beside the track. `names` are its nodes that move; `lights` are places of lamps for the night, in the frame of the model. */
-  const install = (id: StationId, names: string[], lights: [number, number, number][]) => {
-    const model = models[id], g = new Group(), s = track.atModel(PLACES.find(p => p.id === id)!.model);
-    track.point(s, 0, 0, g.position);
-    g.lookAt(P.copy(g.position).add(track.tangent(s, T)));
-    g.name = id;
-    group.add(g);
-    g.add(model);
-    const nodes = names.map(name => {
-      const found = model.getObjectByName(name);
+  const P = new Vector3(), N = new Vector3(), T = new Vector3();
+
+  for (const name of REPLACED) island.drop(name);
+  if (!few) for (const [name, strength] of LAMPS) {
+    const lamp = new PointLight(0xffc56b, 0, 8, 1.5);
+    island.at(name, lamp.position);
+    group.add(lamp);
+    lamps.push([lamp, 7 * strength]);
+  }
+
+  /** Puts the model of a station beside the track. `moving` are its nodes that move; they come back, each in the frame of its model. */
+  const install = (id: StationId, moving: string[]) => {
+    const fit = FIT[id], model = models[id], R = fit.radius;
+    model.updateMatrixWorld(true);
+    /** Where a place of the model lies on the island: along the old track it is as far as along the new one, and as far beside it. */
+    const bend = (p: Vector3, normal?: Vector3) => {
+      const turn = Math.atan2(p.z, p.x + R), s = fit.at + SIZE * R * turn;
+      if (normal) {
+        const out = normal.x * Math.cos(turn) + normal.z * Math.sin(turn), along = normal.z * Math.cos(turn) - normal.x * Math.sin(turn);
+        track.tangent(s, T);
+        normal.set(T.z * out + T.x * along, normal.y, T.z * along - T.x * out);
+      }
+      return track.point(s, SIZE * (Math.hypot(p.x + R, p.z) - R) + fit.side, BASE + SIZE * p.y, p);
+    };
+    /** The same for a whole part, which stays straight: it goes where its middle goes and turns as the track turns there. */
+    const frames = new Map<Object3D, Matrix4>();
+    const frame = (part: Object3D) => {
+      let m = frames.get(part);
+      if (m) return m;
+      const middle = new Box3().setFromObject(part).getCenter(new Vector3()).setY(0), turn = Math.atan2(middle.z, middle.x + R), c = Math.cos(turn) * SIZE, s = Math.sin(turn) * SIZE;
+      const to = bend(middle.clone());
+      track.tangent(fit.at + SIZE * R * turn, T);
+      // x of the model goes to c times outward less s times along, z to s times outward and c times along; outward is (T.z, 0, -T.x)
+      m = new Matrix4().set(
+        T.z * c - T.x * s, 0, T.z * s + T.x * c, 0,
+        0, SIZE, 0, 0,
+        -T.x * c - T.z * s, 0, T.z * c - T.x * s, 0,
+        0, 0, 0, 1);
+      to.sub(P.copy(middle).applyMatrix4(m)).setY(BASE);
+      m.setPosition(to);
+      frames.set(part, m);
+      return m;
+    };
+
+    const tops = new Map(model.children.map(o => [named(o), o]));
+    const top = (name: string) => {
+      const found = tops.get(name);
       if (!found) throw new Error(`The model of ${id} has no ${name}`);
       return found;
+    };
+    const leader = (part: Object3D) => top(fit.on[named(part)] ?? named(part));
+    const apart = moving.map(name => {
+      const found: Object3D[] = [];
+      model.traverse(o => { if (named(o) === name) found.push(o); });
+      if (!found.length) throw new Error(`The model of ${id} has no ${name}`);
+      return found[0];
     });
-    merge(model, nodes);
-    model.traverse(o => {
-      if (!(o instanceof Mesh)) return;
-      o.castShadow = o.receiveShadow = true;
-      if (o.material.name === 'lamp_warm') glow.set(o.material, 0.25);
-      if (o.material.name === 'lamp_amber') glow.set(o.material, 0.8);    // the lantern in the garden burns by day too
-    });
-    for (const at of lights) {
-      const lamp = new PointLight(0xffc56b, 0, 7, 1.5);
-      lamp.position.set(...at);
-      g.add(lamp);
-      lamps.push(lamp);
+
+    // All that does not move becomes one mesh, and one more for each material that shines or is of glass.
+    const straight: Piece[] = [], curved: Piece[] = [], others = new Map<Material, [Piece[], Piece[]]>();
+    for (const part of [...model.children]) {
+      const follows = fit.bent.includes(named(part)), matrix = follows ? undefined : frame(leader(part));
+      const collect = (o: Object3D) => {
+        if (apart.includes(o)) return;
+        if (o instanceof Mesh) {
+          const m = o.material as Material, piece = { mesh: o, matrix: matrix ? matrix.clone().multiply(o.matrixWorld) : o.matrixWorld };
+          if (m instanceof MeshStandardMaterial && m.name === 'lamp_warm') glow.set(m, 0.25);
+          if (m instanceof MeshStandardMaterial && m.name === 'lamp_amber') glow.set(m, 0.8);      // the lantern in the garden burns by day too
+          let lists: [Piece[], Piece[]] = [straight, curved];
+          if (!plain(m)) { lists = others.get(m) ?? [[], []]; others.set(m, lists); }
+          lists[follows ? 1 : 0].push(piece);
+        }
+        o.children.forEach(collect);
+      };
+      collect(part);
     }
-    return nodes;
+    const shape = ([rigid, follow]: [Piece[], Piece[]], kept: boolean) => {
+      const shapes: BufferGeometry[] = [];
+      if (rigid.length) shapes.push(paint(rigid, kept));
+      if (follow.length) {
+        const g = paint(follow, kept), at = g.getAttribute('position'), up = g.getAttribute('normal');
+        for (let k = 0; k < at.count; k++) {
+          bend(P.fromBufferAttribute(at, k), N.fromBufferAttribute(up, k));
+          at.setXYZ(k, P.x, P.y, P.z);
+          up.setXYZ(k, N.x, N.y, N.z);
+        }
+        shapes.push(g);
+      }
+      return shapes.length > 1 ? mergeGeometries(shapes) : shapes[0];
+    };
+    const add = (g: BufferGeometry, material: Material) => {
+      const mesh = new Mesh(g, material);
+      mesh.name = `${id} ${material.name}`;
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    add(shape([straight, curved], false), cornerMaterial());
+    for (const [material, lists] of others) add(shape(lists, true), material);
+
+    // A part that moves keeps its meshes. It goes into a group that stands where the part it belongs to stands.
+    for (const part of apart) {
+      let root = part;
+      while (root.parent && root.parent !== model) root = root.parent;
+      const holder = new Group();
+      frame(leader(root)).decompose(holder.position, holder.quaternion, holder.scale);
+      part.matrixWorld.decompose(part.position, part.quaternion, part.scale);
+      holder.add(part);
+      group.add(holder);
+      part.traverse(o => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
+    }
+
+    fit.lights.slice(0, few ? 1 : undefined).forEach(at => {
+      const lamp = new PointLight(0xffc56b, 0, 6, 1.5);
+      bend(lamp.position.set(...at));
+      group.add(lamp);
+      lamps.push([lamp, 9]);
+    });
+    const here = (x: number, z: number) => {
+      const near = track.nearest(x, z), along = track.along(fit.at, near.s);
+      return fit.clear.some(([from, to, inner, outer]) => along > from && along < to && near.d > inner && near.d < outer);
+    };
+    island.clear(here);
+    list.push({ id, s: fit.at + fit.stop, anchor: bend(new Vector3(fit.label[0], 0, fit.label[1])).setY(LABEL) });
+    return { parts: apart, bend };
   };
 
   // Robotics. The arm looks at the track, turns towards the tower and only reaches down there, so it stays clear of the train.
   {
-    const [dish, turn] = install('robotics', ['dish', 'turn'], [[1.9, 2.5, -0.95], [1.9, 2.1, -2.7]]);
+    const [dish, turn] = install('robotics', ['dish', 'turn']).parts;
     const [upper, fore, hand] = ['upper', 'fore', 'hand'].map(name => turn.getObjectByName(name)!);
     moves.push(time => {
       const away = 0.5 - 0.5 * Math.cos(time * 0.5), dip = away * away * (0.75 + 0.25 * Math.sin(time * 1.3));
@@ -201,7 +233,9 @@ export function buildStations(group: Group, track: Track, island: Island, models
   // Metering. The display of the smart meter is a picture that counts, its red light flashes once for every step, the disc of the old meter turns,
   // and the needle of the flow meter under the water tower moves.
   {
-    const [lcd, disc, needle] = install('metering', ['lcd', 'disc', 'needle'], [[-2.3, 2.1, 0.4]]);
+    const pulses = new Set<MeshStandardMaterial>();
+    models.metering.traverse(o => { if (o instanceof Mesh && o.material.name === 'pulse_red') pulses.add(o.material); });
+    const { parts: [lcd, disc, needle], bend } = install('metering', ['lcd', 'disc', 'needle']);
     let reading = 4827.3;
     const show = picture(256, 96, () => {});
     const write = () => {
@@ -216,9 +250,7 @@ export function buildStations(group: Group, track: Track, island: Island, models
     };
     write();
     const screen = new MeshStandardMaterial({ map: show.texture, emissiveMap: show.texture, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 });
-    for (const side of [-1, 1]) part(new PlaneGeometry(0.62, 0.235).rotateY(side * Math.PI / 2).translate(side * 0.281, 0, 0), screen, lcd, false);
-    const pulses = new Set<MeshStandardMaterial>();
-    models.metering.traverse(o => { if (o instanceof Mesh && o.material.name === 'pulse_red') pulses.add(o.material); });
+    for (const side of [-1, 1]) lcd.add(new Mesh(new PlaneGeometry(0.62, 0.235).rotateY(side * Math.PI / 2).translate(side * 0.281, 0, 0), screen));
     let since = 0;
     moves.push((time, dt) => {
       disc.rotation.y -= dt * 2.2;
@@ -227,18 +259,25 @@ export function buildStations(group: Group, track: Track, island: Island, models
       if (since >= 1.2) { since = 0; reading += 0.1; write(); }
       for (const m of pulses) m.emissiveIntensity = since < 0.15 ? 3 : 0;
     });
+
+    // The cat of the island sat on the platform that was here. It sits on the new one, and looks the way it looked along the track.
+    const before = island.at('cat'), cat = island.take('cat'), box = new Box3().setFromObject(cat), to = bend(new Vector3(...CAT));
+    const s0 = track.nearest(before.x, before.z).s, s1 = track.nearest(to.x, to.z).s, from = track.tangent(s0, new Vector3()), now = track.tangent(s1, new Vector3());
+    cat.position.sub(box.getCenter(P).setY(box.min.y));
+    cat.applyQuaternion(new Quaternion().setFromUnitVectors(from, now));
+    cat.position.applyQuaternion(new Quaternion().setFromUnitVectors(from, now)).add(to);
+    group.add(cat);
   }
 
   // Personal Blog. The lamps are in the pergola and in the lantern beside the garden bench.
-  install('blog', [], [[2.4, 2.0, 0], [-5.03, 1.6, 3.2]]);
+  install('blog', []);
 
   return {
     list,
     update(time: number, dt: number) { for (const move of moves) move(time, dt); },
     /** 0 is day, 1 is night. `lights`: whether the lamps take part. A lamp that is off still costs time for every pixel, so by day they do not. */
     setNight(k: number, lights: boolean) {
-      for (const m of lit) m.emissiveIntensity = 0.85 * k;
-      for (const l of lamps) { l.intensity = 14 * k; l.visible = lights; }
+      for (const [l, strength] of lamps) { l.intensity = strength * k; l.visible = lights; }
       for (const [m, day] of glow) m.emissiveIntensity = day + (2 - day) * k;
     }
   };
